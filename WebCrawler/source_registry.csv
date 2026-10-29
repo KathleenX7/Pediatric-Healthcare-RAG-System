@@ -1,0 +1,3 @@
+
+source_id,publisher,base_url,source_type,authority_level,permission_status,permission_evidence,crawl_method,allowed_domains,allowed_paths,last_reviewed,refresh_frequency,owner
+CPS_STATEMENTS,Canadian Paediatric Society,https://cps.ca/en/documents/statements-by-date,position_statement,national_professional_society,permission_pending,https://cps.ca/en/policies-politiques/copyright,limited_html_crawl,cps.ca,/en/documents,,monthly,TBD
