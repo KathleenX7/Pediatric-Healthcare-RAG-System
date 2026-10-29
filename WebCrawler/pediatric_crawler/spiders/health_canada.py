@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 import trafilatura
 from scrapy.spiders import SitemapSpider
 
-from pediatric_crawler.registry import CRAWLABLE_STATUSES, load_registry, split_list
+from pediatric_crawler.source_registry import load_sources
 
 # Registry source_id -> sitemap. Domains, paths, publisher and permission
 # come from source_registry.csv.
@@ -14,6 +14,14 @@ SITEMAPS = {
     "HC_PEDIATRIC": "https://www.canada.ca/en/health-canada.sitemap.xml",
     "PHAC_PEDIATRIC": "https://www.canada.ca/en/public-health.sitemap.xml",
 }
+
+# Only these sources may be crawled for full text
+CRAWLABLE_STATUSES = {"approved_full_text"}
+
+
+def split_list(value):
+    """allowed_domains / allowed_paths may hold several values separated by ';'."""
+    return [v.strip() for v in value.split(";") if v.strip()]
 
 # Matched against the URL path; canada.ca slugs are hyphen-separated, so \b
 # splits words (e.g. "kids" matches, "kidney" doesn't).
@@ -48,7 +56,7 @@ class HealthCanadaSpider(SitemapSpider):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        registry = load_registry()
+        registry = {row["source_id"]: row for row in load_sources()}
 
         self.sources = {}
         for source_id in SITEMAPS:
