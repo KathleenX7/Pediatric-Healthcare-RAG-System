@@ -8,6 +8,7 @@ import re
 from datetime import datetime, timezone
 
 import scrapy
+import trafilatura
 
 from pediatric_crawler.source_registry import load_sources
 
@@ -79,6 +80,122 @@ class CpsSpider(scrapy.Spider):
             )
 
     
+    @staticmethod
+    def extract_sections(response):
+        """
+        Split CPS article HTML by heading, then extract
+        each section's content using Trafilatura.
+        """
+        from lxml import etree, html
+
+        wrapper = response.css(".statement-wrapper")
+        if not wrapper:
+            return []
+
+        sections = []
+        current = None
+        elements = []
+
+        def save_section():
+            if current is None or not elements:
+                return
+
+            section_html = "<article>" + "".join(
+                html.tostring(el, encoding="unicode")
+                for el in elements
+            ) + "</article>"
+
+            content_xml = trafilatura.extract(
+                section_html,
+                url=response.url,
+                output_format="xml",
+                include_comments=False,
+                include_tables=True,
+                include_links=True,
+                favor_recall=True,
+            )
+
+            # Short sections may be rejected by Trafilatura.
+            # Preserve the original HTML rather than lose content.
+            current["content_xml"] = content_xml
+            current["fallback_text"] = (
+                CpsSpider.extract_fallback_text(section_html)
+                if content_xml is None
+                else None
+            )
+            current["extraction_method"] = (
+                "trafilatura" if content_xml is not None else "lxml"
+            )
+            current["extraction_success"] = bool(
+                content_xml or current["fallback_text"]
+            )
+
+            if content_xml:
+                from lxml import etree
+
+                root = etree.fromstring(content_xml.encode("utf-8"))
+                current["content_text"] = " ".join(
+                    text.strip()
+                    for text in root.itertext()
+                    if text.strip()
+                )
+            else:
+                current["content_text"] = current["fallback_text"]
+
+            sections.append(current)
+
+        def start_section(heading, level):
+            nonlocal current, elements
+            save_section()
+            current = {
+                "heading": heading,
+                "level": level,
+            }
+            elements = []
+
+        for element in wrapper[0].xpath("./*"):
+            tag = element.root.tag.lower()
+
+            if tag in ("h2", "h3"):
+                start_section(
+                    element.xpath("normalize-space(.)").get(),
+                    int(tag[1]),
+                )
+                continue
+
+            # CPS sometimes nests introductory h3 headings
+            # inside a div (e.g. Principal author(s), Abstract).
+            nested_headings = element.xpath(
+                "./h2 | ./h3 | .//h2 | .//h3"
+            )
+
+            if nested_headings:
+                for heading in nested_headings:
+                    heading_el = heading.root
+                    start_section(
+                        " ".join(heading_el.itertext()).strip(),
+                        int(heading_el.tag[1]),
+                    )
+
+                    # Capture content following this heading
+                    # within the same parent.
+                    for sibling in heading_el.itersiblings():
+                        if sibling.tag in ("h2", "h3"):
+                            break
+                        elements.append(sibling)
+
+                continue
+
+            if current is None:
+                current = {
+                    "heading": "Introduction",
+                    "level": 1,
+                }
+
+            elements.append(element.root)
+
+        save_section()
+        return sections
     
     @staticmethod
     def extract_dates(response):
@@ -86,7 +203,6 @@ class CpsSpider(scrapy.Spider):
         Extract CPS publication, revision, and reaffirmation dates.
         Return dates in YYYY-MM-DD format where possible.
         """
-        from datetime import datetime
 
         def get_labelled_date(labels):
             for label in labels:
@@ -228,76 +344,67 @@ class CpsSpider(scrapy.Spider):
 
         return None
     
+    @staticmethod
+    def extract_fallback_text(section_html):
+        """
+        Extract text from short sections that Trafilatura rejects.
+        """
+        from lxml import html
+
+        root = html.fromstring(section_html)
+
+        for element in root.xpath(
+            ".//script | .//style | .//*[contains("
+            "concat(' ', normalize-space(@class), ' '), "
+            "' hide-for-print ')]"
+        ):
+            element.drop_tree()
+
+        return root.text_content().strip()
     
     @staticmethod
-    def extract_sections(response):
+    def extract_figures(response):
         """
-        Extract structured sections from a CPS document.
+        Extract linked figures and their image/PDF URLs.
 
-        Preserves headings, paragraphs, and individual list items.
+        Does not download or interpret figure content.
         """
         wrapper = response.css(".statement-wrapper")
 
         if not wrapper:
             return []
 
-        sections = []
-        current_section = None
+        figures = []
+        seen = set()
 
-        for element in wrapper[0].xpath(
-            ".//*[self::h2 or self::h3 or self::p "
-            "or self::li]"
-        ):
-            tag = element.root.tag.lower()
+        for image in wrapper[0].css("img"):
+            image_url = image.attrib.get("src")
 
-            # Avoid processing nested content twice.
-            if tag == "p" and element.xpath(
-                "ancestor::li"
-            ):
+            if not image_url:
                 continue
 
-            # Ignore paragraphs in site boilerplate.
-            classes = element.attrib.get("class", "")
+            image_url = response.urljoin(image_url)
 
-            if "hide-for-print" in classes:
+            if image_url in seen:
                 continue
 
-            text = element.xpath(
-                "normalize-space(.)"
-            ).get()
+            seen.add(image_url)
 
-            if not text:
-                continue
+            # Find a linked PDF or other full-size resource.
+            parent_link = image.xpath("ancestor::a[1]/@href").get()
 
-            if tag in ("h2", "h3"):
-                current_section = {
-                    "heading": text,
-                    "level": int(tag[1]),
-                    "blocks": [],
-                }
-                sections.append(current_section)
-                continue
+            linked_url = (
+                response.urljoin(parent_link)
+                if parent_link else None
+            )
 
-            if current_section is None:
-                continue
-
-            if tag == "li":
-                # Skip nested list items here; we'll handle
-                # hierarchical lists in a later refinement.
-                if element.xpath("ancestor::li"):
-                    continue
-
-                block_type = "list_item"
-
-            else:
-                block_type = "paragraph"
-
-            current_section["blocks"].append({
-                "type": block_type,
-                "text": text,
+            figures.append({
+                "image_url": image_url,
+                "linked_url": linked_url,
+                "alt_text": image.attrib.get("alt", "").strip(),
             })
 
-        return sections
+        return figures
 
     def discover_links(self, response, source):
         """
@@ -380,8 +487,8 @@ class CpsSpider(scrapy.Spider):
     
     def parse_document(self, response, source):
         """
-        Extract metadata from an individual CPS document.
-        No full-text content is stored.
+        Extract metadata and structured full-text content
+        from an individual CPS document.
         """
         if not self.is_allowed_url(response.url, source):
             self.logger.warning(
@@ -412,6 +519,7 @@ class CpsSpider(scrapy.Spider):
 
         dates = self.extract_dates(response)
         sections = self.extract_sections(response)
+        figures = self.extract_figures(response)
 
         yield {
             "record_type": "document",
@@ -428,6 +536,13 @@ class CpsSpider(scrapy.Spider):
             "reaffirmed_at": dates["reaffirmed_at"],
             "sections": sections,
             "section_count": len(sections),
+            "extraction_method": "scrapy+trafilatura",
+            "extraction_success": bool(sections) and all(
+                section["extraction_success"]
+                for section in sections
+            ),
+            "figures": figures,
+            "figure_count": len(figures),
             "retrieved_at": datetime.now(
                 timezone.utc
             ).isoformat(),
