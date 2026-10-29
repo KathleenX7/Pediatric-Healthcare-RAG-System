@@ -1,0 +1,4 @@
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8
+Accept-Language: en
+User-Agent: PediatricRAGResearchBot/0.1 (contact: team@example.org)
+Accept-Encoding: gzip, deflate, br, zstd

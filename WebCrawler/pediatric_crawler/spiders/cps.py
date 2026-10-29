@@ -79,53 +79,52 @@ class CpsSpider(scrapy.Spider):
             )
 
     
+    
     @staticmethod
     def extract_dates(response):
         """
-        Extract explicitly labelled dates from a CPS page.
-
-        Preserve the original date strings until a later
-        normalization step.
+        Extract CPS publication, revision, and reaffirmation dates.
+        Return dates in YYYY-MM-DD format where possible.
         """
-        dates = {
-            "published_at": None,
-            "updated_at": None,
-            "reaffirmed_at": None,
+        from datetime import datetime
+
+        def get_labelled_date(labels):
+            for label in labels:
+                value = response.xpath(
+                    '//strong['
+                    'contains(translate(normalize-space(.), '
+                    '"ABCDEFGHIJKLMNOPQRSTUVWXYZ", '
+                    '"abcdefghijklmnopqrstuvwxyz"), $label)'
+                    ']/following-sibling::text()[1]',
+                    label=label.lower(),
+                ).get()
+
+                if not value:
+                    continue
+
+                value = value.strip()
+
+                for fmt in ("%b %d, %Y", "%B %d, %Y", "%Y-%m-%d"):
+                    try:
+                        return datetime.strptime(
+                            value, fmt
+                        ).date().isoformat()
+                    except ValueError:
+                        continue
+
+            return None
+
+        return {
+            "published_at": get_labelled_date(
+                ["Posted:", "Published:"]
+            ),
+            "updated_at": get_labelled_date(
+                ["Updated:", "Revised:"]
+            ),
+            "reaffirmed_at": get_labelled_date(
+                ["Reaffirmed:"]
+            ),
         }
-
-        # Check common structured metadata first.
-        dates["published_at"] = response.css(
-            'meta[property="article:published_time"]::attr(content)'
-        ).get()
-
-        dates["updated_at"] = response.css(
-            'meta[property="article:modified_time"]::attr(content)'
-        ).get()
-
-        # Look for explicitly labelled dates in page text.
-        text = " ".join(
-            response.css("body ::text").getall()
-        )
-        text = re.sub(r"\s+", " ", text)
-
-        patterns = {
-            "published_at": r"\b(?:Published|Publication date)\s*:\s*([A-Za-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})",
-            "updated_at": r"\b(?:Updated|Revised|Last updated)\s*:\s*([A-Za-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})",
-            "reaffirmed_at": r"\bReaffirmed\s*:\s*([A-Za-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})",
-        }
-
-        for field, pattern in patterns.items():
-            if dates[field] is not None:
-                continue
-
-            match = re.search(
-                pattern, text, flags=re.IGNORECASE
-            )
-
-            if match:
-                dates[field] = match.group(1)
-
-        return dates
     
     @staticmethod
     def normalize_url(url):
@@ -208,7 +207,6 @@ class CpsSpider(scrapy.Spider):
             return "practice_point"
 
         return None
-
     
     @staticmethod
     def classify_category(url, source_id):
@@ -229,6 +227,77 @@ class CpsSpider(scrapy.Spider):
                 return "clinical_tool_category"
 
         return None
+    
+    
+    @staticmethod
+    def extract_sections(response):
+        """
+        Extract structured sections from a CPS document.
+
+        Preserves headings, paragraphs, and individual list items.
+        """
+        wrapper = response.css(".statement-wrapper")
+
+        if not wrapper:
+            return []
+
+        sections = []
+        current_section = None
+
+        for element in wrapper[0].xpath(
+            ".//*[self::h2 or self::h3 or self::p "
+            "or self::li]"
+        ):
+            tag = element.root.tag.lower()
+
+            # Avoid processing nested content twice.
+            if tag == "p" and element.xpath(
+                "ancestor::li"
+            ):
+                continue
+
+            # Ignore paragraphs in site boilerplate.
+            classes = element.attrib.get("class", "")
+
+            if "hide-for-print" in classes:
+                continue
+
+            text = element.xpath(
+                "normalize-space(.)"
+            ).get()
+
+            if not text:
+                continue
+
+            if tag in ("h2", "h3"):
+                current_section = {
+                    "heading": text,
+                    "level": int(tag[1]),
+                    "blocks": [],
+                }
+                sections.append(current_section)
+                continue
+
+            if current_section is None:
+                continue
+
+            if tag == "li":
+                # Skip nested list items here; we'll handle
+                # hierarchical lists in a later refinement.
+                if element.xpath("ancestor::li"):
+                    continue
+
+                block_type = "list_item"
+
+            else:
+                block_type = "paragraph"
+
+            current_section["blocks"].append({
+                "type": block_type,
+                "text": text,
+            })
+
+        return sections
 
     def discover_links(self, response, source):
         """
@@ -314,6 +383,16 @@ class CpsSpider(scrapy.Spider):
         Extract metadata from an individual CPS document.
         No full-text content is stored.
         """
+        if not self.is_allowed_url(response.url, source):
+            self.logger.warning(
+                "Skipping document outside allowed paths: %s",
+                response.url,
+            )
+            return
+
+        if source["permission_status"] != "approved_full_text":
+            return
+        
         title = (
             response.css("h1::text").get()
             or response.css("title::text").get()
@@ -332,9 +411,10 @@ class CpsSpider(scrapy.Spider):
         canonical_url = self.normalize_url(canonical_url)
 
         dates = self.extract_dates(response)
+        sections = self.extract_sections(response)
 
         yield {
-            "record_type": "document_metadata",
+            "record_type": "document",
             "source_id": source["source_id"],
             "publisher": source["publisher"],
             "source_url": canonical_url,
@@ -346,6 +426,8 @@ class CpsSpider(scrapy.Spider):
             "published_at": dates["published_at"],
             "updated_at": dates["updated_at"],
             "reaffirmed_at": dates["reaffirmed_at"],
+            "sections": sections,
+            "section_count": len(sections),
             "retrieved_at": datetime.now(
                 timezone.utc
             ).isoformat(),
