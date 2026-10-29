@@ -103,21 +103,6 @@ class HealthCanadaSpider(SitemapSpider):
                 yield entry
 
     @staticmethod
-    def block_text(element):
-        """Readable text for one content block; lists and tables keep their structure."""
-        def clean(el):
-            return " ".join(" ".join(el.itertext()).split())
-
-        if element.tag in ("ul", "ol"):
-            return "\n".join("- " + clean(li) for li in element.xpath("./li"))
-        if element.tag == "table" or element.xpath(".//table"):
-            lines = [clean(c) for c in element.xpath(".//caption | .//summary")]
-            for row in element.xpath(".//tr"):
-                lines.append(" | ".join(clean(cell) for cell in row.xpath("./th | ./td")))
-            return "\n".join(line for line in lines if line)
-        return clean(element)
-
-    @staticmethod
     def extract_sections(response):
         """
         Walk canada.ca's <main> in document order and split it into
@@ -148,25 +133,24 @@ class HealthCanadaSpider(SitemapSpider):
 
         walk(main)
 
+        # Same section fields and text format as the CPS spider
         sections = []
         for heading, level, blocks in groups:
             if heading in SKIP_HEADINGS:
                 continue
             content_text = "\n".join(
-                text for text in (HealthCanadaSpider.block_text(b) for b in blocks) if text
+                text for b in blocks if (text := " ".join(b.text_content().split()))
             )
-            if not content_text:
-                continue
             sections.append({
                 "heading": heading,
                 "level": level,
-                "content_xml": "<section>" + "".join(
-                    html.tostring(b, encoding="unicode") for b in blocks
-                ) + "</section>",
-                "fallback_text": None,
-                "extraction_method": "lxml",
-                "extraction_success": True,
                 "content_text": content_text,
+                "content_html": "".join(
+                    html.tostring(b, encoding="unicode", with_tail=False) for b in blocks
+                ),
+                "extraction_method": "lxml",
+                "has_content": bool(content_text),
+                "extraction_success": True,
             })
         return sections
 
@@ -223,7 +207,11 @@ class HealthCanadaSpider(SitemapSpider):
         if source is None or b"text/html" not in response.headers.get("Content-Type", b""):
             return
 
-        title = (response.css("h1::text").get() or response.css("title::text").get() or "").strip()
+        title = (
+            response.css("h1").xpath("normalize-space(.)").get()
+            or response.css("title").xpath("normalize-space(.)").get()
+            or ""
+        ).strip()
         canonical_url = response.urljoin(
             response.css('link[rel="canonical"]::attr(href)').get() or response.url
         )
@@ -245,10 +233,8 @@ class HealthCanadaSpider(SitemapSpider):
             "reaffirmed_at": dates["reaffirmed_at"],
             "sections": sections,
             "section_count": len(sections),
-            "extraction_method": "scrapy+lxml",
-            "extraction_success": bool(sections) and all(
-                section["extraction_success"] for section in sections
-            ),
+            "extraction_method": "lxml",
+            "extraction_success": bool(sections),
             "figures": figures,
             "figure_count": len(figures),
             "retrieved_at": datetime.now(timezone.utc).isoformat(),
