@@ -1,27 +1,58 @@
 
 import scrapy
 
+from pediatric_crawler.source_registry import load_sources
+
 
 class CpsSpider(scrapy.Spider):
     name = "cps"
     allowed_domains = ["cps.ca"]
 
-    def parse(self, response):
-        """
-        Extract document links from a CPS listing page.
-        """
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
 
-        for link in response.css("a[href]"):
-            href = link.attrib["href"]
-            url = response.urljoin(href)
+        self.sources = load_sources(
+            publisher="Canadian Paediatric Society"
+        )
 
-            # Only consider CPS document URLs
-            if not url.startswith("https://cps.ca/en/documents/"):
+        for source in self.sources:
+            self.logger.info(
+                "Loaded source: %s (%s) [%s]",
+                source["source_id"],
+                source["base_url"],
+                source["permission_status"],
+            )
+
+    def start_requests(self):
+        """
+        Schedule requests only for sources explicitly approved
+        for crawling.
+        """
+        for source in self.sources:
+            if source["permission_status"] not in {
+                "approved_full_text",
+                "metadata_only",
+                "link_only",
+            }:
+                self.logger.info(
+                    "Skipping %s: permission status is %s",
+                    source["source_id"],
+                    source["permission_status"],
+                )
                 continue
 
-            yield {
-                "source_id": "CPS_STATEMENTS",
-                "publisher": "Canadian Paediatric Society",
-                "title": link.css("::text").get(default="").strip(),
-                "source_url": url,
-            }
+            yield scrapy.Request(
+                url=source["base_url"],
+                callback=self.parse,
+                cb_kwargs={"source": source},
+            )
+
+    def parse(self, response, source):
+        """
+        Placeholder for source-specific discovery logic.
+        """
+        self.logger.info(
+            "Processing %s: %s",
+            source["source_id"],
+            response.url,
+        )
