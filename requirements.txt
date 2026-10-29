@@ -8,3 +8,4 @@ typing_extensions==4.16.0
 urllib3==2.8.0
 Scrapy==2.19.0
 PyMuPDF==2.0
+pytest==9.2.0
