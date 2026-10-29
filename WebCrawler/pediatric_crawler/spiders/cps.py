@@ -1,14 +1,10 @@
-from urllib.parse import (
-    parse_qsl,
-    urlencode,
-    urlsplit,
-    urlunsplit,
-)
 import re
+from copy import deepcopy
 from datetime import datetime, timezone
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import scrapy
-import trafilatura
+from lxml import html
 
 from pediatric_crawler.source_registry import load_sources
 
@@ -80,119 +76,103 @@ class CpsSpider(scrapy.Spider):
             )
 
     
+    
     @staticmethod
     def extract_sections(response):
         """
-        Split CPS article HTML by heading, then extract
-        each section's content using Trafilatura.
+        Extract CPS article sections while preserving
+        headings, paragraphs, lists, tables, and links.
         """
-        from lxml import etree, html
-
         wrapper = response.css(".statement-wrapper")
         if not wrapper:
             return []
 
+        root = html.fromstring(wrapper[0].get())
+
+        # Remove hidden and non-content elements.
+        for element in root.xpath(
+            ".//script | .//style | "
+            ".//*[contains(concat(' ', normalize-space(@class), ' '), "
+            "' hide-for-print ')]"
+        ):
+            element.drop_tree()
+
         sections = []
         current = None
-        elements = []
+
+        def normalize(text):
+            return re.sub(r"\s+", " ", text).strip()
 
         def save_section():
-            if current is None or not elements:
+            if current is None:
                 return
 
-            section_html = "<article>" + "".join(
-                html.tostring(el, encoding="unicode")
-                for el in elements
-            ) + "</article>"
-
-            content_xml = trafilatura.extract(
-                section_html,
-                url=response.url,
-                output_format="xml",
-                include_comments=False,
-                include_tables=True,
-                include_links=True,
-                favor_recall=True,
+            content = current.pop("_elements")
+            current["content_text"] = "\n".join(
+                text for element in content
+                if (text := normalize(element.text_content()))
             )
-
-            # Short sections may be rejected by Trafilatura.
-            # Preserve the original HTML rather than lose content.
-            current["content_xml"] = content_xml
-            current["fallback_text"] = (
-                CpsSpider.extract_fallback_text(section_html)
-                if content_xml is None
-                else None
+            current["content_html"] = "".join(
+                html.tostring(element, encoding="unicode", with_tail=False)
+                for element in content
             )
-            current["extraction_method"] = (
-                "trafilatura" if content_xml is not None else "lxml"
-            )
-            current["extraction_success"] = bool(
-                content_xml or current["fallback_text"]
-            )
-
-            if content_xml:
-                from lxml import etree
-
-                root = etree.fromstring(content_xml.encode("utf-8"))
-                current["content_text"] = " ".join(
-                    text.strip()
-                    for text in root.itertext()
-                    if text.strip()
-                )
-            else:
-                current["content_text"] = current["fallback_text"]
-
+            current["extraction_method"] = "lxml"
+            current["has_content"] = bool(current["content_text"])
+            current["extraction_success"] = True
             sections.append(current)
 
         def start_section(heading, level):
-            nonlocal current, elements
+            nonlocal current
+
             save_section()
             current = {
-                "heading": heading,
+                "heading": normalize(heading),
                 "level": level,
+                "_elements": [],
             }
-            elements = []
 
-        for element in wrapper[0].xpath("./*"):
-            tag = element.root.tag.lower()
-
-            if tag in ("h2", "h3"):
-                start_section(
-                    element.xpath("normalize-space(.)").get(),
-                    int(tag[1]),
-                )
-                continue
-
-            # CPS sometimes nests introductory h3 headings
-            # inside a div (e.g. Principal author(s), Abstract).
-            nested_headings = element.xpath(
-                "./h2 | ./h3 | .//h2 | .//h3"
-            )
-
-            if nested_headings:
-                for heading in nested_headings:
-                    heading_el = heading.root
-                    start_section(
-                        " ".join(heading_el.itertext()).strip(),
-                        int(heading_el.tag[1]),
-                    )
-
-                    # Capture content following this heading
-                    # within the same parent.
-                    for sibling in heading_el.itersiblings():
-                        if sibling.tag in ("h2", "h3"):
-                            break
-                        elements.append(sibling)
-
-                continue
+        def add_content(element):
+            nonlocal current
 
             if current is None:
                 current = {
                     "heading": "Introduction",
                     "level": 1,
+                    "_elements": [],
                 }
 
-            elements.append(element.root)
+            current["_elements"].append(deepcopy(element))
+
+        def process(element):
+            tag = element.tag.lower() if isinstance(element.tag, str) else ""
+
+            if tag in ("h2", "h3"):
+                start_section(element.text_content(), int(tag[1]))
+                return
+
+            # Handle containers with nested headings.
+            if tag in ("div", "section", "article") and element.xpath(
+                ".//h2 | .//h3"
+            ):
+                if normalize(element.text or ""):
+                    paragraph = html.Element("p")
+                    paragraph.text = element.text
+                    add_content(paragraph)
+
+                for child in element:
+                    process(child)
+
+                return
+
+            # Skip empty/decorative elements.
+            if tag in ("script", "style", "hr"):
+                return
+
+            if normalize(element.text_content()):
+                add_content(element)
+
+        for element in root:
+            process(element)
 
         save_section()
         return sections
@@ -345,24 +325,6 @@ class CpsSpider(scrapy.Spider):
         return None
     
     @staticmethod
-    def extract_fallback_text(section_html):
-        """
-        Extract text from short sections that Trafilatura rejects.
-        """
-        from lxml import html
-
-        root = html.fromstring(section_html)
-
-        for element in root.xpath(
-            ".//script | .//style | .//*[contains("
-            "concat(' ', normalize-space(@class), ' '), "
-            "' hide-for-print ')]"
-        ):
-            element.drop_tree()
-
-        return root.text_content().strip()
-    
-    @staticmethod
     def extract_figures(response):
         """
         Extract linked figures and their image/PDF URLs.
@@ -501,8 +463,8 @@ class CpsSpider(scrapy.Spider):
             return
         
         title = (
-            response.css("h1::text").get()
-            or response.css("title::text").get()
+            response.css("h1").xpath("normalize-space(.)").get()
+            or response.css("title").xpath("normalize-space(.)").get()
             or ""
         ).strip()
 
@@ -536,11 +498,8 @@ class CpsSpider(scrapy.Spider):
             "reaffirmed_at": dates["reaffirmed_at"],
             "sections": sections,
             "section_count": len(sections),
-            "extraction_method": "scrapy+trafilatura",
-            "extraction_success": bool(sections) and all(
-                section["extraction_success"]
-                for section in sections
-            ),
+            "extraction_method": "lxml",
+            "extraction_success": bool(sections),
             "figures": figures,
             "figure_count": len(figures),
             "retrieved_at": datetime.now(
