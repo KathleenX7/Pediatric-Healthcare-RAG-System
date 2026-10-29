@@ -16,7 +16,7 @@ class CpsSpider(scrapy.Spider):
     CALLBACKS = {
         "CPS_DOCUMENTS": "parse_documents",
         "CPS_CURRENT": "parse_current",
-        "CPS_TOOLS": "parse_tools",
+        "CPS_TOOLS": "parse_tools", # needs individual tool extraction
     }
 
     def __init__(self, *args, **kwargs):
@@ -43,6 +43,8 @@ class CpsSpider(scrapy.Spider):
         for crawling.
         """
         for source in self.sources:
+            if getattr(self, "source_id", None) and source["source_id"] != self.source_id:
+                continue
             source_id = source["source_id"]
             status = source["permission_status"]
             
