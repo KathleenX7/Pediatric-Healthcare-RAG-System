@@ -1,4 +1,11 @@
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import (
+    parse_qsl,
+    urlencode,
+    urlsplit,
+    urlunsplit,
+)
+import re
+from datetime import datetime, timezone
 
 import scrapy
 
@@ -23,6 +30,7 @@ class CpsSpider(scrapy.Spider):
         )
 
         self.seen_documents = set()
+        self.seen_discoveries = set()
 
         for source in self.sources:
             self.logger.info(
@@ -70,21 +78,88 @@ class CpsSpider(scrapy.Spider):
                 cb_kwargs={"source": source},
             )
 
+    
+    @staticmethod
+    def extract_dates(response):
+        """
+        Extract explicitly labelled dates from a CPS page.
+
+        Preserve the original date strings until a later
+        normalization step.
+        """
+        dates = {
+            "published_at": None,
+            "updated_at": None,
+            "reaffirmed_at": None,
+        }
+
+        # Check common structured metadata first.
+        dates["published_at"] = response.css(
+            'meta[property="article:published_time"]::attr(content)'
+        ).get()
+
+        dates["updated_at"] = response.css(
+            'meta[property="article:modified_time"]::attr(content)'
+        ).get()
+
+        # Look for explicitly labelled dates in page text.
+        text = " ".join(
+            response.css("body ::text").getall()
+        )
+        text = re.sub(r"\s+", " ", text)
+
+        patterns = {
+            "published_at": r"\b(?:Published|Publication date)\s*:\s*([A-Za-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})",
+            "updated_at": r"\b(?:Updated|Revised|Last updated)\s*:\s*([A-Za-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})",
+            "reaffirmed_at": r"\bReaffirmed\s*:\s*([A-Za-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})",
+        }
+
+        for field, pattern in patterns.items():
+            if dates[field] is not None:
+                continue
+
+            match = re.search(
+                pattern, text, flags=re.IGNORECASE
+            )
+
+            if match:
+                dates[field] = match.group(1)
+
+        return dates
+    
     @staticmethod
     def normalize_url(url):
         """
-        Remove fragments and query parameters for basic
-        document URL deduplication.
+        Normalize URLs while preserving meaningful query parameters.
+        Remove fragments and common tracking parameters.
         """
         parts = urlsplit(url)
+
+        tracking_params = {
+            "fbclid",
+            "gclid",
+            "msclkid",
+        }
+
+        query_params = [
+            (key, value)
+            for key, value in parse_qsl(
+                parts.query, keep_blank_values=True
+            )
+            if not key.lower().startswith("utm_")
+            and key.lower() not in tracking_params
+        ]
+
+        query = urlencode(sorted(query_params))
 
         return urlunsplit((
             parts.scheme.lower(),
             parts.netloc.lower(),
             parts.path.rstrip("/") or "/",
-            "",
+            query,
             "",
         ))
+
 
     @staticmethod
     def is_allowed_url(url, source):
@@ -117,6 +192,44 @@ class CpsSpider(scrapy.Spider):
             for path in allowed_paths
         )
 
+    
+    @staticmethod
+    def classify_document(url):
+        """
+        Identify CPS document types from their URL paths.
+        Returns None for navigation and listing pages.
+        """
+        path = urlsplit(url).path
+
+        if path.startswith("/en/documents/position/"):
+            return "position_statement"
+
+        if path.startswith("/en/documents/practice-point/"):
+            return "practice_point"
+
+        return None
+
+    
+    @staticmethod
+    def classify_category(url, source_id):
+        """
+        Identify CPS category and listing pages.
+        """
+        path = urlsplit(url).path.rstrip("/")
+
+        if source_id == "CPS_DOCUMENTS":
+            if path.startswith("/en/documents/authors-auteurs/"):
+                return "authoring_group"
+
+            if path.startswith("/en/documents/statements-by-topic"):
+                return "topic_listing"
+
+        elif source_id == "CPS_TOOLS":
+            if path.startswith("/en/tools-outils/"):
+                return "clinical_tool_category"
+
+        return None
+
     def discover_links(self, response, source):
         """
         Extract candidate links from a listing page.
@@ -135,53 +248,154 @@ class CpsSpider(scrapy.Spider):
                 "title": title,
             }
 
+    
     def emit_document(self, link, source):
         """
-        Return one discovery record per unique document URL.
+        Create one discovery record per source/document pair.
         """
         url = link["url"]
+        key = (source["source_id"], url)
 
-        if url in self.seen_documents:
+        if key in self.seen_discoveries:
             return None
 
-        self.seen_documents.add(url)
+        self.seen_discoveries.add(key)
 
         return {
+            "record_type": "discovery",
             "source_id": source["source_id"],
             "publisher": source["publisher"],
-            "source_type": source["source_type"],
             "title": link["title"],
             "source_url": url,
+            "document_type": self.classify_document(url),
             "permission_status": source["permission_status"],
         }
 
+    
+    def handle_document(self, link, source):
+        """
+        Record discovery and schedule metadata extraction
+        only once per document.
+        """
+        url = link["url"]
+
+        if not self.is_allowed_url(url, source):
+            return
+
+        document_type = self.classify_document(url)
+
+        if document_type is None:
+            return
+
+        discovery = self.emit_document(link, source)
+
+        if discovery:
+            yield discovery
+
+        # Link-only permission does not authorize
+        # fetching individual document pages.
+        if source["permission_status"] == "link_only":
+            return
+
+        if url in self.seen_documents:
+            return
+
+        self.seen_documents.add(url)
+
+        yield scrapy.Request(
+            url=url,
+            callback=self.parse_document,
+            cb_kwargs={"source": source},
+        )
+    
+    
+    def parse_document(self, response, source):
+        """
+        Extract metadata from an individual CPS document.
+        No full-text content is stored.
+        """
+        title = (
+            response.css("h1::text").get()
+            or response.css("title::text").get()
+            or ""
+        ).strip()
+
+        canonical_url = response.css(
+            'link[rel="canonical"]::attr(href)'
+        ).get()
+
+        if canonical_url:
+            canonical_url = response.urljoin(canonical_url)
+        else:
+            canonical_url = response.url
+
+        canonical_url = self.normalize_url(canonical_url)
+
+        dates = self.extract_dates(response)
+
+        yield {
+            "record_type": "document_metadata",
+            "source_id": source["source_id"],
+            "publisher": source["publisher"],
+            "source_url": canonical_url,
+            "requested_url": response.url,
+            "title": title,
+            "document_type": self.classify_document(
+                response.url
+            ),
+            "published_at": dates["published_at"],
+            "updated_at": dates["updated_at"],
+            "reaffirmed_at": dates["reaffirmed_at"],
+            "retrieved_at": datetime.now(
+                timezone.utc
+            ).isoformat(),
+            "permission_status": source["permission_status"],
+        }
+    
     def parse_documents(self, response, source):
         """
-        Discover CPS statements and practice points.
+        Discover CPS documents and follow category pages.
         """
         for link in self.discover_links(response, source):
             url = link["url"]
 
-            # Don't emit listing pages as documents
-            if "/statements-by-date" in url:
+            document_type = self.classify_document(url)
+
+            if document_type:
+                yield from self.handle_document(link, source)
                 continue
 
-            if url == self.normalize_url(source["base_url"]):
-                continue
+            category_type = self.classify_category(
+                url, source["source_id"]
+            )
 
-            item = self.emit_document(link, source)
+            if category_type:
+                self.logger.info(
+                    "Discovered %s: %s",
+                    category_type,
+                    url,
+                )
 
-            if item:
-                yield item
+                yield scrapy.Request(
+                    url=url,
+                    callback=self.parse_documents,
+                    cb_kwargs={"source": source},
+                )
 
+    
     def parse_current(self, response, source):
         """
-        Discover date-ordered CPS statements and pagination.
+        Discover documents and pagination from the
+        date-ordered CPS listing.
         """
         for link in self.discover_links(response, source):
             url = link["url"]
+            path = urlsplit(url).path
 
-            if "/statements-by-date/P" in url:
+            # Follow pagination pages
+            if path.startswith(
+                "/en/documents/statements-by-date/P"
+            ):
                 yield scrapy.Request(
                     url=url,
                     callback=self.parse_current,
@@ -189,17 +403,17 @@ class CpsSpider(scrapy.Spider):
                 )
                 continue
 
-            if "/statements-by-date" in url:
-                continue
+            document_type = self.classify_document(url)
 
-            item = self.emit_document(link, source)
+            if document_type:
+                yield from self.handle_document(link, source)
 
-            if item:
-                yield item
-
+    
     def parse_tools(self, response, source):
         """
-        Discover links to CPS clinical tools.
+        Discover CPS clinical tool category pages.
+
+        Resource-level classification will be added later.
         """
         for link in self.discover_links(response, source):
             url = link["url"]
@@ -207,7 +421,21 @@ class CpsSpider(scrapy.Spider):
             if url == self.normalize_url(source["base_url"]):
                 continue
 
-            item = self.emit_document(link, source)
+            category_type = self.classify_category(
+                url, source["source_id"]
+            )
 
-            if item:
-                yield item
+            if category_type:
+                self.logger.info(
+                    "Discovered clinical tools page: %s",
+                    url,
+                )
+
+                yield {
+                    "source_id": source["source_id"],
+                    "publisher": source["publisher"],
+                    "title": link["title"],
+                    "source_url": url,
+                    "record_type": "category_candidate",
+                    "permission_status": source["permission_status"],
+                }
