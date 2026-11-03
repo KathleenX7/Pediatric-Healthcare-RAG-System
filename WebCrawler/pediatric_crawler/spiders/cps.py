@@ -1,12 +1,34 @@
 import re
-from copy import deepcopy
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import scrapy
 from lxml import html
 
+from pediatric_crawler.normalize import (
+    build_document,
+    extract_content,
+    make_doc_id,
+    page_language,
+)
 from pediatric_crawler.source_registry import load_sources
+
+# Page furniture inside .statement-wrapper. The title and dates are stored as
+# metadata, and hide-for-print wraps the permission notice and promo images.
+BOILERPLATE = (
+    ".//script | .//style | .//h1"
+    " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' hide-for-print ')]"
+    " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' show-for-print ')]"
+    " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' grid-x ')]"
+    " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' cps-row ')]"
+    " | .//a[contains(@href, '/test-your-knowledge')]"
+)
+
+# Author lists and back matter. The reference list is kept separately.
+SKIP_HEADING = re.compile(
+    r"principal author|acknowledg|committee\b|conflict of interest|funding",
+    re.IGNORECASE,
+)
 
 
 class CpsSpider(scrapy.Spider):
@@ -80,105 +102,28 @@ class CpsSpider(scrapy.Spider):
     
     
     @staticmethod
-    def extract_sections(response):
+    def extract_document_content(response, doc_id, title):
         """
-        Extract CPS article sections while preserving
-        headings, paragraphs, lists, tables, and links.
+        Convert a CPS article to the shared format.
+        Returns (sections, images, references).
         """
         wrapper = response.css(".statement-wrapper")
         if not wrapper:
-            return []
+            return [], [], []
 
         root = html.fromstring(wrapper[0].get())
 
-        # Remove hidden and non-content elements.
-        for element in root.xpath(
-            ".//script | .//style | "
-            ".//*[contains(concat(' ', normalize-space(@class), ' '), "
-            "' hide-for-print ')]"
-        ):
+        for element in root.xpath(BOILERPLATE):
             element.drop_tree()
 
-        sections = []
-        current = None
+        return extract_content(
+            root,
+            doc_id,
+            title,
+            response.urljoin,
+            skip_heading=lambda heading: bool(SKIP_HEADING.search(heading)),
+        )
 
-        def normalize(text):
-            return re.sub(r"\s+", " ", text).strip()
-
-        def save_section():
-            if current is None:
-                return
-
-            content = current.pop("_elements")
-            current["content_text"] = "\n".join(
-                text for element in content
-                if (text := normalize(element.text_content()))
-            )
-            current["content_html"] = "".join(
-                html.tostring(element, encoding="unicode", with_tail=False)
-                for element in content
-            )
-            current["extraction_method"] = "lxml"
-            current["has_content"] = bool(current["content_text"])
-            current["extraction_success"] = True
-            sections.append(current)
-
-        def start_section(heading, level):
-            nonlocal current
-
-            save_section()
-            current = {
-                "heading": normalize(heading),
-                "level": level,
-                "_elements": [],
-            }
-
-        def add_content(element):
-            nonlocal current
-
-            if current is None:
-                current = {
-                    "heading": "Introduction",
-                    "level": 1,
-                    "_elements": [],
-                }
-
-            current["_elements"].append(deepcopy(element))
-
-        def process(element):
-            tag = element.tag.lower() if isinstance(element.tag, str) else ""
-
-            if tag in ("h2", "h3"):
-                start_section(element.text_content(), int(tag[1]))
-                return
-
-            # Handle containers with nested headings.
-            if tag in ("div", "section", "article") and element.xpath(
-                ".//h2 | .//h3"
-            ):
-                if normalize(element.text or ""):
-                    paragraph = html.Element("p")
-                    paragraph.text = element.text
-                    add_content(paragraph)
-
-                for child in element:
-                    process(child)
-
-                return
-
-            # Skip empty/decorative elements.
-            if tag in ("script", "style", "hr"):
-                return
-
-            if normalize(element.text_content()):
-                add_content(element)
-
-        for element in root:
-            process(element)
-
-        save_section()
-        return sections
-    
     @staticmethod
     def extract_dates(response):
         """
@@ -326,50 +271,6 @@ class CpsSpider(scrapy.Spider):
 
         return None
     
-    @staticmethod
-    def extract_figures(response):
-        """
-        Extract linked figures and their image/PDF URLs.
-
-        Does not download or interpret figure content.
-        """
-        wrapper = response.css(".statement-wrapper")
-
-        if not wrapper:
-            return []
-
-        figures = []
-        seen = set()
-
-        for image in wrapper[0].css("img"):
-            image_url = image.attrib.get("src")
-
-            if not image_url:
-                continue
-
-            image_url = response.urljoin(image_url)
-
-            if image_url in seen:
-                continue
-
-            seen.add(image_url)
-
-            # Find a linked PDF or other full-size resource.
-            parent_link = image.xpath("ancestor::a[1]/@href").get()
-
-            linked_url = (
-                response.urljoin(parent_link)
-                if parent_link else None
-            )
-
-            figures.append({
-                "image_url": image_url,
-                "linked_url": linked_url,
-                "alt_text": image.attrib.get("alt", "").strip(),
-            })
-
-        return figures
-
     def discover_links(self, response, source):
         """
         Extract candidate links from a listing page.
@@ -481,35 +382,26 @@ class CpsSpider(scrapy.Spider):
 
         canonical_url = self.normalize_url(canonical_url)
 
-        dates = self.extract_dates(response)
-        sections = self.extract_sections(response)
-        figures = self.extract_figures(response)
+        doc_id = make_doc_id(source["source_id"], canonical_url)
+        sections, images, references = self.extract_document_content(
+            response, doc_id, title
+        )
 
-        yield {
-            "record_type": "document",
-            "source_id": source["source_id"],
-            "publisher": source["publisher"],
-            "source_url": canonical_url,
-            "requested_url": response.url,
-            "title": title,
-            "document_type": self.classify_document(
-                response.url
-            ),
-            "published_at": dates["published_at"],
-            "updated_at": dates["updated_at"],
-            "reaffirmed_at": dates["reaffirmed_at"],
-            "sections": sections,
-            "section_count": len(sections),
-            "extraction_method": "lxml",
-            "extraction_success": bool(sections),
-            "figures": figures,
-            "figure_count": len(figures),
-            "retrieved_at": datetime.now(
-                timezone.utc
-            ).isoformat(),
-            "permission_status": source["permission_status"],
-        }
-    
+        yield build_document(
+            doc_id=doc_id,
+            source=source,
+            canonical_url=canonical_url,
+            requested_url=response.url,
+            title=title,
+            document_type=self.classify_document(response.url),
+            language=page_language(response),
+            dates=self.extract_dates(response),
+            retrieved_at=datetime.now(timezone.utc).isoformat(),
+            sections=sections,
+            images=images,
+            references=references,
+        )
+
     def parse_documents(self, response, source):
         """
         Discover CPS documents and follow category pages.

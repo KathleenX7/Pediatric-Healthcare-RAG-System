@@ -20,6 +20,27 @@ def html_response():
             request=request,
             body=body,
             encoding="utf-8",
+            headers={"Content-Type": "text/html; charset=utf-8"},
         )
+
+    return build
+
+
+@pytest.fixture
+def document_text():
+    """All block text in a document, on one line."""
+
+    def build(document):
+        parts = []
+        for section in document["sections"]:
+            parts.append(section["heading"])
+            for block in section["blocks"]:
+                parts.extend([
+                    block.get("caption") or "",
+                    block.get("lead_in") or "",
+                    block["text"],
+                    *block.get("footnotes", []),
+                ])
+        return " ".join(" ".join(parts).split())
 
     return build

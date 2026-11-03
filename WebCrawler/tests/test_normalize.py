@@ -1,0 +1,196 @@
+from urllib.parse import urljoin
+
+from lxml import html
+
+from pediatric_crawler.normalize import clean_text, extract_content, make_doc_id
+
+BASE = "https://example.org/en/page.html"
+
+
+def extract(markup, **kwargs):
+    root = html.fromstring(f"<div>{markup}</div>")
+    return extract_content(root, "doc", "Title", lambda href: urljoin(BASE, href), **kwargs)
+
+
+def test_clean_text_repairs_encoding_and_whitespace():
+    assert clean_text("Gort\x92s  Gouda​") == "Gort’s Gouda"
+
+
+def test_doc_id_separates_pages_with_the_same_slug():
+    first = make_doc_id("HC", "https://example.org/a/index.html")
+    second = make_doc_id("HC", "https://example.org/b/index.html")
+
+    assert first.startswith("hc:index:")
+    assert first != second
+
+
+def test_heading_paths_and_parents_follow_levels():
+    sections, _, _ = extract(
+        "<p>Intro</p><h2>A</h2><h3>B</h3><h4>C</h4><h3>D</h3><h2>E</h2>"
+    )
+    by_heading = {s["heading"]: s for s in sections}
+
+    assert by_heading["Introduction"]["heading_path"] == ["Title"]
+    assert by_heading["A"]["parent_section_id"] is None
+    assert by_heading["C"]["heading_path"] == ["Title", "A", "B", "C"]
+    assert by_heading["D"]["heading_path"] == ["Title", "A", "D"]
+    assert by_heading["D"]["parent_section_id"] == by_heading["A"]["section_id"]
+    assert by_heading["E"]["heading_path"] == ["Title", "E"]
+
+
+def test_no_introduction_without_content_before_first_heading():
+    sections, _, _ = extract("<h2>A</h2><p>Text</p>")
+
+    assert [s["heading"] for s in sections] == ["A"]
+
+
+def test_skipped_heading_drops_nested_sections():
+    sections, _, _ = extract(
+        "<h2>Keep</h2><p>1</p><h2>Drop</h2><p>2</p><h3>Nested</h3><p>3</p><h2>After</h2><p>4</p>",
+        skip_heading=lambda heading: heading == "Drop",
+    )
+
+    assert [s["heading"] for s in sections] == ["Keep", "After"]
+
+
+def test_references_survive_under_a_skipped_heading():
+    sections, _, references = extract(
+        "<h2>Committee</h2><p>Members</p><h3>References</h3>"
+        "<ol><li>First.</li><li>Second.</li></ol><p>Disclaimer</p>",
+        skip_heading=lambda heading: heading == "Committee",
+    )
+
+    assert sections == []
+    assert references == ["First.", "Second."]
+
+
+def test_superscripts_do_not_merge_into_numbers():
+    sections, _, _ = extract(
+        '<p>1.73 m<sup>2</sup> and 10 mg/kg<sup><a href="#fn1">1</a></sup> '
+        'and study<sup>[<a href="#r2">2</a>]</sup> and drug<sup>†</sup></p>'
+    )
+
+    assert sections[0]["blocks"][0]["text"] == (
+        "1.73 m^2 and 10 mg/kg[1] and study[2] and drug†"
+    )
+
+
+def test_line_breaks_keep_a_space():
+    sections, _, _ = extract("<p>Funding<br>None declared</p>")
+
+    assert sections[0]["blocks"][0]["text"] == "Funding None declared"
+
+
+def test_lead_in_moves_onto_following_list_with_links():
+    sections, _, _ = extract(
+        '<p>See <a href="/rules.html">the rules</a>:</p><ul><li>one</li></ul>'
+    )
+    block = sections[0]["blocks"][0]
+
+    assert block["type"] == "list"
+    assert block["lead_in"] == "See the rules:"
+    assert block["links"] == [
+        {"text": "the rules", "url": "https://example.org/rules.html"}
+    ]
+
+
+def test_image_between_lead_in_and_list_does_not_separate_them():
+    sections, images, _ = extract(
+        '<p>Check for:</p><div><img src="/a.jpg" alt="A"></div><ul><li>one</li></ul>'
+    )
+
+    assert sections[0]["blocks"][0]["lead_in"] == "Check for:"
+    assert images[0]["image_url"] == "https://example.org/a.jpg"
+
+
+def test_nested_and_numbered_lists():
+    sections, _, _ = extract(
+        "<ol><li>one<ul><li>nested</li></ul></li><li>two</li></ol>"
+    )
+
+    assert sections[0]["blocks"][0]["text"] == "1. one\n  - nested\n2. two"
+
+
+def test_table_expands_spans_and_escapes_pipes():
+    sections, _, _ = extract(
+        "<table><thead><tr><th rowspan='2'>Age</th><th colspan='2'>Weight</th></tr>"
+        "<tr><th>lbs</th><th>kg</th></tr></thead><tbody>"
+        "<tr><td rowspan='2'>a|b</td><td>1</td><td>2</td></tr>"
+        "<tr><td>3</td><td>4</td></tr>"
+        "<tr><td colspan='3'>Subheading</td></tr>"
+        "</tbody></table>"
+    )
+
+    assert sections[0]["blocks"][0]["text"].splitlines() == [
+        "| Age | Weight lbs | Weight kg |",
+        "| --- | --- | --- |",
+        "| a\\|b | 1 | 2 |",
+        "| a\\|b | 3 | 4 |",
+        "| Subheading |  |  |",
+    ]
+
+
+def test_callout_keeps_heading_and_list_in_one_block():
+    sections, _, _ = extract(
+        '<h2>A</h2><section class="alert alert-warning"><h3>Warning</h3>'
+        "<p>Do not:</p><ul><li>shake</li></ul></section>"
+    )
+
+    assert [s["heading"] for s in sections] == ["A"]
+    assert sections[0]["blocks"] == [
+        {"type": "callout", "text": "Warning\nDo not:\n- shake"}
+    ]
+
+
+def test_images_go_to_separate_store_with_section_and_description():
+    sections, images, _ = extract(
+        '<h2>A</h2><figure><figcaption>Figure 1.</figcaption>'
+        '<img src="/f.jpg" alt="Figure 1. Text version below.">'
+        "<details><summary>Figure 1 - Text description</summary><p>A crib.</p></details>"
+        '</figure><a href="/big.pdf"><img src="/g.jpg" alt=" A cradle "></a>'
+        '<img src="/f.jpg" alt="Duplicate"><img src="data:image/png;base64,AA==">'
+    )
+
+    assert sections[0]["blocks"] == []
+    assert images == [
+        {
+            "image_id": "doc:img0",
+            "section_id": "s0",
+            "image_url": "https://example.org/f.jpg",
+            "linked_url": None,
+            "alt_text": None,
+            "caption": "Figure 1.",
+            "text_description": "A crib.",
+            "text_description_source": "publisher",
+        },
+        {
+            "image_id": "doc:img1",
+            "section_id": "s0",
+            "image_url": "https://example.org/g.jpg",
+            "linked_url": "https://example.org/big.pdf",
+            "alt_text": "A cradle",
+            "caption": None,
+            "text_description": None,
+            "text_description_source": None,
+        },
+    ]
+
+
+def test_description_right_after_figure_attaches_to_it():
+    sections, images, _ = extract(
+        '<h2>A</h2><figure><img src="/f.jpg"></figure>'
+        "<details><summary>Long description</summary><p>A chart.</p></details>"
+    )
+
+    assert images[0]["text_description"] == "A chart."
+    assert sections[0]["blocks"] == []
+
+
+def test_download_notices_are_removed():
+    sections, images, _ = extract(
+        '<figure><img src="/f.jpg"><figcaption><a href="/f.pdf">Download in PDF format</a>'
+        "<br>(670 KB, 5 pages)</figcaption></figure><p>Body</p>"
+    )
+
+    assert images[0]["caption"] is None
+    assert [b["text"] for b in sections[0]["blocks"]] == ["Body"]

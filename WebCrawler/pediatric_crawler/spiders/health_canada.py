@@ -5,6 +5,12 @@ from urllib.parse import urlparse
 from lxml import html
 from scrapy.spiders import SitemapSpider
 
+from pediatric_crawler.normalize import (
+    build_document,
+    extract_content,
+    make_doc_id,
+    page_language,
+)
 from pediatric_crawler.source_registry import load_sources
 
 # Registry source_id -> sitemap. Path, publisher and permission come from
@@ -41,14 +47,6 @@ EXCLUDE = (
     "services/funding-opportunities/",
 )
 
-# Content blocks kept whole inside a section; other tags (div, section, ...)
-# are treated as layout wrappers and walked into
-BLOCK_TAGS = {
-    "p", "ul", "ol", "dl", "table", "figure", "details", "blockquote",
-    "pre", "aside", "h4", "h5", "h6",
-}
-BLOCK_XPATH = " or ".join(f"self::{tag}" for tag in sorted(BLOCK_TAGS | {"h2", "h3"}))
-
 # canada.ca template parts inside <main> that aren't page content
 BOILERPLATE = (
     ".//h1"  # page title, stored separately
@@ -56,10 +54,17 @@ BOILERPLATE = (
     " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' pagedetails ')]"
     " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' gc-prtts ')]"
     " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' wb-share ')]"
+    # Hidden screen-reader text and "return to footnote" links
+    " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' wb-inv ')]"
+    " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' fn-rtn ')]"
 )
 
-# Table-of-contents sections
-SKIP_HEADINGS = {"On this page", "Table of contents"}
+# Page details repeated at the top of many canada.ca pages
+PAGE_LABEL = re.compile(r"(organization|date published)\s*:", re.IGNORECASE)
+PAGE_DATE = re.compile(r"date published\s*:\s*(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
+
+# Navigation sections, not content
+SKIP_HEADINGS = {"on this page", "table of contents", "related links"}
 
 # (URL path marker, document_type), first match wins; otherwise "web_page"
 DOCUMENT_TYPES = (
@@ -103,56 +108,35 @@ class HealthCanadaSpider(SitemapSpider):
                 yield entry
 
     @staticmethod
-    def extract_sections(response):
+    def extract_document_content(response, doc_id, title):
         """
-        Walk canada.ca's <main> in document order and split it into
-        sections at h2/h3 headings. Same section fields as the CPS spider.
+        Convert canada.ca's <main> to the shared format.
+        Returns (sections, images, references, date printed on the page).
         """
         page = html.fromstring(response.text)
         main = next(iter(page.xpath('//main[@property="mainContentOfPage"] | //main')), None)
         if main is None:
-            return []
+            return [], [], [], None
 
         for element in main.xpath(BOILERPLATE):
             element.drop_tree()
 
-        groups = []  # [heading, level, blocks]
+        published_at_on_page = None
+        for paragraph in main.xpath(".//p[strong]"):
+            text = " ".join(paragraph.text_content().split())
+            if PAGE_LABEL.match(text):
+                if match := PAGE_DATE.match(text):
+                    published_at_on_page = match.group(1)
+                paragraph.drop_tree()
 
-        def walk(parent):
-            for child in parent:
-                if not isinstance(child.tag, str):  # comments, processing instructions
-                    continue
-                if child.tag in ("h2", "h3"):
-                    groups.append([" ".join(child.text_content().split()), int(child.tag[1]), []])
-                elif child.tag in BLOCK_TAGS or not child.xpath(f".//*[{BLOCK_XPATH}]"):
-                    if not groups:
-                        groups.append(["Introduction", 1, []])
-                    groups[-1][2].append(child)
-                else:
-                    walk(child)  # layout wrapper (div, section, ...) around blocks
-
-        walk(main)
-
-        # Same section fields and text format as the CPS spider
-        sections = []
-        for heading, level, blocks in groups:
-            if heading in SKIP_HEADINGS:
-                continue
-            content_text = "\n".join(
-                text for b in blocks if (text := " ".join(b.text_content().split()))
-            )
-            sections.append({
-                "heading": heading,
-                "level": level,
-                "content_text": content_text,
-                "content_html": "".join(
-                    html.tostring(b, encoding="unicode", with_tail=False) for b in blocks
-                ),
-                "extraction_method": "lxml",
-                "has_content": bool(content_text),
-                "extraction_success": True,
-            })
-        return sections
+        sections, images, references = extract_content(
+            main,
+            doc_id,
+            title,
+            response.urljoin,
+            skip_heading=lambda heading: heading.lower() in SKIP_HEADINGS,
+        )
+        return sections, images, references, published_at_on_page
 
     @staticmethod
     def extract_dates(response):
@@ -165,33 +149,6 @@ class HealthCanadaSpider(SitemapSpider):
             "updated_at": meta("dcterms.modified"),
             "reaffirmed_at": None,
         }
-
-    @staticmethod
-    def extract_figures(response):
-        """
-        Extract images in the main content and their linked URLs.
-
-        Does not download or interpret figure content.
-        """
-        figures = []
-        seen = set()
-
-        for image in response.xpath("//main//img[not(ancestor::*[contains(@class, 'pagedetails')])]"):
-            image_url = image.attrib.get("src")
-            if not image_url:
-                continue
-            image_url = response.urljoin(image_url)
-            if image_url in seen:
-                continue
-            seen.add(image_url)
-
-            parent_link = image.xpath("ancestor::a[1]/@href").get()
-            figures.append({
-                "image_url": image_url,
-                "linked_url": response.urljoin(parent_link) if parent_link else None,
-                "alt_text": image.attrib.get("alt", "").strip(),
-            })
-        return figures
 
     @staticmethod
     def classify_document(url):
@@ -216,27 +173,23 @@ class HealthCanadaSpider(SitemapSpider):
             response.css('link[rel="canonical"]::attr(href)').get() or response.url
         )
 
-        dates = self.extract_dates(response)
-        sections = self.extract_sections(response)
-        figures = self.extract_figures(response)
+        doc_id = make_doc_id(source["source_id"], canonical_url)
+        sections, images, references, published_at_on_page = self.extract_document_content(
+            response, doc_id, title
+        )
 
-        yield {
-            "record_type": "document",
-            "source_id": source["source_id"],
-            "publisher": source["publisher"],
-            "source_url": canonical_url,
-            "requested_url": response.url,
-            "title": title,
-            "document_type": self.classify_document(response.url),
-            "published_at": dates["published_at"],
-            "updated_at": dates["updated_at"],
-            "reaffirmed_at": dates["reaffirmed_at"],
-            "sections": sections,
-            "section_count": len(sections),
-            "extraction_method": "lxml",
-            "extraction_success": bool(sections),
-            "figures": figures,
-            "figure_count": len(figures),
-            "retrieved_at": datetime.now(timezone.utc).isoformat(),
-            "permission_status": source["permission_status"],
-        }
+        yield build_document(
+            doc_id=doc_id,
+            source=source,
+            canonical_url=canonical_url,
+            requested_url=response.url,
+            title=title,
+            document_type=self.classify_document(response.url),
+            language=page_language(response),
+            dates=self.extract_dates(response),
+            published_at_on_page=published_at_on_page,
+            retrieved_at=datetime.now(timezone.utc).isoformat(),
+            sections=sections,
+            images=images,
+            references=references,
+        )
