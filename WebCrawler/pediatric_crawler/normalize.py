@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import io, requests
 from PIL import Image
 import pytesseract
+import pymupdf
 
 SCHEMA_VERSION = "1.0"
 
@@ -52,6 +53,73 @@ def clean_text(text):
     """Repair encoding damage, apply NFC, and collapse whitespace."""
     text = MIS_DECODED.sub(_fix_mis_decoded, text).translate(ZERO_WIDTH)
     return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+# PDF fonts that store letter pairs as single glyphs PyMuPDF can't map back.
+# NFKC handles standard ligatures (ﬁ, ﬂ); these are font-specific (seen in CPS PDFs).
+PDF_GLYPHS = str.maketrans({"Ɵ": "ti", "Ō": "ft"})
+
+
+def clean_pdf_text(text):
+    """clean_text, plus ligature and broken-glyph repair for PDF text."""
+    return clean_text(unicodedata.normalize("NFKC", text or "").translate(PDF_GLYPHS))
+
+
+def _pdf_cell(page, bbox):
+    # Rebuilt from words: find_tables() drops the spaces inside cells.
+    if bbox is None:  # covered by a merged cell
+        return ""
+    words = page.get_text("words", clip=pymupdf.Rect(bbox), sort=True)
+    return clean_pdf_text(" ".join(word[4] for word in words)).replace("|", "\\|")
+
+
+def _pdf_tables(doc):
+    """
+    Tables as Markdown together with the text around them (titles, notes,
+    sources), in page order. None if the PDF has no tables.
+    """
+    parts, header, found_table = [], None, False
+    for page in doc:
+        items = []  # (top of item, text) so tables and text keep page order
+        tables = page.find_tables().tables
+        for table in tables:
+            rows = [[_pdf_cell(page, cell) for cell in row.cells] for row in table.rows]
+            rows = [row for row in rows if any(row)]
+            if not rows:
+                continue
+            # Thick or doubled borders show up as thin columns with no text.
+            keep = [i for i in range(len(rows[0])) if any(row[i] for row in rows)]
+            rows = [[row[i] for i in keep] for row in rows]
+            # A table continued from the previous page has no header of its own.
+            if header and len(rows[0]) == len(header) and rows[0] != header:
+                rows.insert(0, header)
+            header = rows[0]
+            lines = ["| " + " | ".join(row) + " |" for row in rows]
+            lines.insert(1, "|" + " --- |" * len(header))
+            items.append((table.bbox[1], "\n".join(lines)))
+            found_table = True
+
+        boxes = [pymupdf.Rect(table.bbox) for table in tables]
+        for x0, y0, x1, y1, text, _, block_type in page.get_text("blocks", sort=True):
+            if block_type != 0:  # image block
+                continue
+            if any(pymupdf.Rect(x0, y0, x1, y1).intersects(box) for box in boxes):
+                continue  # already part of a table
+            if text := clean_pdf_text(text):
+                items.append((y0, text))
+
+        parts.extend(text for _, text in sorted(items, key=lambda item: item[0]))
+    return "\n\n".join(parts) if found_table else None
+
+
+def _pdf_plain_text(doc):
+    """Text in reading order (top to bottom), one cleaned line per line."""
+    lines = (
+        clean_pdf_text(line)
+        for page in doc
+        for line in page.get_text(sort=True).splitlines()
+    )
+    return "\n".join(line for line in lines if line) or None
 
 
 def _tag(element):
@@ -382,6 +450,19 @@ class _Extractor:
         
         kept = [w for w, c in words if c >= MIN_WORD_CONF]
         return " ".join(kept) if len(kept) >= 3 else None
+    
+    def pdf_img_text(self, url):
+        """
+        Text of a PDF version of an image: its tables as Markdown (like table
+        blocks), otherwise its text in reading order. None if it can't be read.
+        """
+        try:
+            data = requests.get(url, timeout=30).content
+            doc = pymupdf.open(stream=data, filetype="pdf")
+        except Exception:
+            return None
+        with doc:
+            return _pdf_tables(doc) or _pdf_plain_text(doc)
 
     def add_image(self, image, caption=None, text_description=None):
         source = (image.get("src") or "").strip()
@@ -396,17 +477,24 @@ class _Extractor:
         alt_text = clean_text(image.get("alt") or "")
         if TEXT_DESCRIPTION.search(alt_text):
             alt_text = ""
+        linked_url = self.urljoin(links[0]) if links else None
+        
+        img_text = None
+        if linked_url and urlsplit(linked_url).path.lower().endswith(".pdf"):
+            img_text = self.pdf_img_text(linked_url)
+        if not img_text:
+            img_text = self.ocr_image(url)
 
         block = {
             "type": "image",
             "image_id": f"{self.doc_id}:img{len(self.images)}",
             "image_url": url,
-            "linked_url": self.urljoin(links[0]) if links else None,
+            "linked_url": linked_url,
             "alt_text": alt_text or None,
             "caption": caption,
             "text_description": text_description,
             "text_description_source": "publisher" if text_description else None,
-            "text": self.ocr_image(url),
+            "img_text": img_text,
         }
         self.images.append(block)
         self.add_blocks(block)
