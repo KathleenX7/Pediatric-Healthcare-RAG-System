@@ -391,12 +391,6 @@ class CpsSpider(scrapy.Spider):
             self.logger.warning(
                 "No extractable content: %s", response.url
             )
-        self.logger.info(
-            "Tool page [depth=%d]: %s | %s",
-            depth,
-            title,
-            response.url,
-        )
         if depth >= 2:
             return
         for url in self.discover_tool_links(response):
