@@ -1,6 +1,6 @@
 import re
 from datetime import datetime, timezone
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 import scrapy
 from lxml import html
@@ -89,6 +89,18 @@ class CpsSpider(scrapy.Spider):
             and any(parts.path == p or parts.path.startswith(p + "/") for p in paths)
         )
 
+    def is_cps_html_url(self, url):
+        parsed = urlparse(url)
+
+        return (
+            parsed.scheme == "https"
+            and parsed.hostname == "cps.ca"
+            and parsed.path.startswith("/en/")
+            and not parsed.path.lower().endswith(
+                (".pdf", ".jpg", ".jpeg", ".png", ".zip")
+            )
+        )
+
     @staticmethod
     def classify_document(url):
         path = urlsplit(url).path
@@ -104,6 +116,34 @@ class CpsSpider(scrapy.Spider):
             if self.is_allowed_url(url, source):
                 yield url
 
+    def discover_tool_links(self, response):
+        content = response.css(".main-body")
+        if not content:
+            self.logger.warning(
+                "No main content found: %s",
+                response.url,
+            )
+            return
+        excluded_paths = (
+            "/en/documents/",
+            "/en/blog-blogue/",
+            "/en/media/",
+        )
+        excluded_pages = {
+            "/en",
+            "/en/clinical",
+        }
+        for href in content.css("a[href]::attr(href)").getall():
+            url = self.normalize_url(response.urljoin(href))
+            if not url or not self.is_cps_html_url(url):
+                continue
+            path = urlparse(url).path.rstrip("/")
+            if path in excluded_pages:
+                continue
+            if path.startswith(excluded_paths):
+                continue
+            yield url
+
     def request_document(self, url, source):
         # Discovery is internal; only parse_document yields exported items.
         if not self.classify_document(url):
@@ -113,11 +153,15 @@ class CpsSpider(scrapy.Spider):
         if url in self.seen_documents:
             return None
         self.seen_documents.add(url)
-        document_source = (
-            self.sources.get("CPS_DOCUMENTS")
-            if source["source_id"] == "CPS_CURRENT"
-            else source
-        )
+        document_source = source
+        if source["source_id"] == "CPS_CURRENT":
+            document_source = next(
+                (
+                    s for s in self.sources
+                    if s["source_id"] == "CPS_DOCUMENTS"
+                ),
+                source,
+            )
         return scrapy.Request(
             url,
             callback=self.parse_document,
@@ -161,6 +205,25 @@ class CpsSpider(scrapy.Spider):
         return extract_content(
             root, doc_id, title, response.urljoin,
             skip_heading=lambda heading: bool(SKIP_HEADING.search(heading)),
+        )
+
+    @staticmethod
+    def extract_tool_content(response, doc_id, title):
+        wrapper = response.css(".main-body")
+
+        if not wrapper:
+            return [], [], []
+
+        root = html.fromstring(wrapper[0].get())
+
+        for element in root.xpath(".//script | .//style | .//h1"):
+            element.drop_tree()
+
+        return extract_content(
+            root,
+            doc_id,
+            title,
+            response.urljoin,
         )
 
     def parse_document(self, response, source):
@@ -219,12 +282,67 @@ class CpsSpider(scrapy.Spider):
                 if request is not None:
                     yield request
 
+    def parse_tool(self, response, source, depth):
+        if source["permission_status"] != "approved_full_text":
+            return
+
+        title = (
+            response.css("h1").xpath("normalize-space(.)").get()
+            or response.css("title").xpath("normalize-space(.)").get()
+            or ""
+        ).strip()
+        canonical_url = self.normalize_url(response.urljoin(
+            response.css('link[rel="canonical"]::attr(href)').get()
+            or response.url
+        ))
+        doc_id = make_doc_id(source["source_id"], canonical_url)
+        sections, images, references = self.extract_tool_content(
+            response, doc_id, title
+        )
+
+        if sections:
+            yield build_document(
+                doc_id=doc_id,
+                source=source,
+                canonical_url=canonical_url,
+                requested_url=response.url,
+                title=title,
+                document_type="clinical_tool_resource",
+                language=page_language(response),
+                dates=self.extract_dates(response),
+                retrieved_at=datetime.now(timezone.utc).isoformat(),
+                sections=sections,
+                images=images,
+                references=references,
+            )
+        else:
+            self.logger.warning(
+                "No extractable content: %s", response.url
+            )
+        self.logger.info(
+            "Tool page [depth=%d]: %s | %s",
+            depth,
+            title,
+            response.url,
+        )
+        if depth >= 2:
+            return
+        for url in self.discover_tool_links(response):
+            yield scrapy.Request(
+                url,
+                callback=self.parse_tool,
+                cb_kwargs={
+                    "source": source,
+                    "depth": depth + 1,
+                },
+            )
+
     def parse_tools(self, response, source):
-        # Clinical-tool URLs need their own extraction/classification logic.
-        # Log them for development, but do not contaminate the document JSONL.
-        for url in self.discover_links(response, source):
-            if (
-                url != self.normalize_url(source["base_url"])
-                and urlsplit(url).path.startswith("/en/tools-outils/")
-            ):
-                self.logger.debug("CPS tool candidate: %s", url)
+        self.logger.info("Tools homepage: %s", response.url)
+
+        for url in self.discover_tool_links(response):
+            yield scrapy.Request(
+                url,
+                callback=self.parse_tool,
+                cb_kwargs={"source": source, "depth": 1},
+            )
