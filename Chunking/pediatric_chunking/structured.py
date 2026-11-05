@@ -66,7 +66,7 @@ def cells(line):
     return result
 
 
-def table_fragments(document, unit, fits):
+def table_fragments(document, unit, fits, layout=None):
     body = next((p for p in unit.spans if p.json_pointer.endswith("/text") and p.role == "body"), None)
     if body is None:
         raise ValueError("table has no Markdown text")
@@ -81,6 +81,10 @@ def table_fragments(document, unit, fits):
     parsed = [cells(line) for line in lines[2:]]
     if any(len(row) != len(header) for row in parsed):
         raise ValueError("table row width differs from header width")
+    if layout is not None:
+        from .table_layout import layout_fragments
+
+        return layout_fragments(document, unit, body, lines, fits, layout)
     if fits(unit.spans):
         unit.table_rows = [0, len(parsed)]
         return [unit]

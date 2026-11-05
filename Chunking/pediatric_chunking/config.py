@@ -56,7 +56,7 @@ class RuntimeConfig:
         self.rules = rules
         self.root = Path(root).resolve()
         self.effective = {**config.model_dump(exclude={"model_lock", "context_rules", "cache_dir"}),
-                          "model": model.model_dump(), "rules": rules, "renderer_version": "1"}
+                          "model": model.model_dump(), "rules": rules, "renderer_version": "2"}
         self.config_hash = digest(self.effective)
         if config.max_tokens > model.encoder_max_tokens:
             raise ValueError("max_tokens exceeds the locked encoder limit")

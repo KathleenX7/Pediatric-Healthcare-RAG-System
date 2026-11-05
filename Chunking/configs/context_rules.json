@@ -1,1 +1,104 @@
-{"rules": []}
+{
+  "rules": [
+    {
+      "doc_id": "hc_pediatric:cancer-young-people-canada-surveillance-2017:1c05c9e1",
+      "document_version": "461eaabd7bfe784afb4be039afe81f007ab54a68242b6dee97baeb9cd509a1dd",
+      "section_id": "s31",
+      "table_layouts": [
+        {
+          "block_index": 2,
+          "column_groups": [
+            [
+              0,
+              1,
+              2,
+              3
+            ],
+            [
+              0,
+              4,
+              5,
+              6
+            ],
+            [
+              0,
+              7,
+              8,
+              9
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "doc_id": "hc_pediatric:guide-preparation-infant-formula-human-milk-fortifier-premarket-submissions:49ca00a1",
+      "document_version": "921eb0f87096ee24e9ba6b551f3924c44175e5d6350a86b47b3cbfbd005fb5e3",
+      "section_id": "s47",
+      "table_layouts": [
+        {
+          "block_index": 0,
+          "column_groups": [
+            [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            [
+              0,
+              1,
+              2,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            [
+              0,
+              1,
+              2,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20
+            ]
+          ],
+          "header_lines": 7,
+          "subgroup_rows": []
+        }
+      ]
+    },
+    {
+      "doc_id": "hc_pediatric:youth-smoking-survey-2012-2013-supplementary-tables:d9f2e978",
+      "document_version": "81013daba0b13e55ea52c284bdf0dec99fe9c01554ab565339f27aa14ad52046",
+      "section_id": "s0",
+      "table_layouts": [
+        {
+          "block_index": 15,
+          "footnotes": "referenced",
+          "always_footnote_indices": [
+            0,
+            1
+          ]
+        },
+        {
+          "block_index": 16,
+          "footnotes": "referenced",
+          "always_footnote_indices": [
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}

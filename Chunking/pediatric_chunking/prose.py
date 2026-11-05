@@ -71,11 +71,15 @@ def split_prose(document, unit, fits, tokenizer, fixed=False):
             divisions = token_fragments(document, piece, context, fits, tokenizer) if fallback else [piece]
             for division in divisions:
                 flags = list(unit.flags)
+                notes = list(unit.notes)
                 # Fixed-window baselines intentionally use token windows.
                 if fallback and not fixed:
-                    flags.append("token_fallback_review")
+                    if unit.kind == "image_text":
+                        notes.append("image_token_fallback")
+                    else:
+                        flags.append("token_fallback_review")
                 result.append(Unit(context + [division], unit.kind, unit.image_ids,
-                                   flags=sorted(set(flags))))
+                                   flags=sorted(set(flags)), notes=sorted(set(notes))))
     return result
 
 

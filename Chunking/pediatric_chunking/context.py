@@ -5,6 +5,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from .provenance import span
 
 
+class TableLayout(BaseModel):
+    """Reviewed, version-bound exceptions for known wide/footnote-heavy tables."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+    block_index: int = Field(ge=0)
+    column_groups: list[list[int]] = Field(default_factory=list)
+    header_lines: int = Field(default=2, ge=2)
+    subgroup_rows: list[int] | None = None
+    footnotes: str = Field(default="all", pattern=r"^(all|referenced)$")
+    always_footnote_indices: list[int] = Field(default_factory=list)
+
+
 class Rule(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     doc_id: str
@@ -13,6 +25,7 @@ class Rule(BaseModel):
     target_block_indices: list[int] = Field(default_factory=list)
     context_pointers: list[str] = Field(default_factory=list)
     group_blocks: list[list[int]] = Field(default_factory=list)
+    table_layouts: list[TableLayout] = Field(default_factory=list)
 
 
 def validate_document_rules(document, version, rules):
@@ -28,7 +41,7 @@ def validate_document_rules(document, version, rules):
 
 
 def section_rules(document, section, version, rules):
-    contexts, groups, occupied = {}, {}, set()
+    contexts, groups, occupied, layouts = {}, {}, set(), {}
     for raw in rules:
         rule = Rule.model_validate(raw)
         if rule.doc_id != document["doc_id"]:
@@ -38,6 +51,13 @@ def section_rules(document, section, version, rules):
         if rule.section_id != section["section_id"]:
             continue
         count = len(section["blocks"])
+        for layout in rule.table_layouts:
+            index = layout.block_index
+            if index >= count or section["blocks"][index]["type"] != "table":
+                raise ValueError("table layout must target a table block")
+            if index in layouts:
+                raise ValueError("duplicate table layout for one block")
+            layouts[index] = layout
         for index in rule.target_block_indices:
             if not 0 <= index < count:
                 raise ValueError("context target block index is outside section")
@@ -51,4 +71,6 @@ def section_rules(document, section, version, rules):
                 raise ValueError("block groups must be nonoverlapping consecutive section indices")
             groups[indices[0]] = indices
             occupied.update(indices)
-    return contexts, groups, occupied
+    if any(index in occupied for index in layouts):
+        raise ValueError("table layouts cannot split an explicitly indivisible block group")
+    return contexts, groups, occupied, layouts

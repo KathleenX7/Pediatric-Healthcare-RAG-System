@@ -140,7 +140,10 @@ def build(args):
     print(f"Preview: {output / 'preview.html'}")
     blocking = [i for i in issues if i.severity == "error"]
     for issue in blocking[:10]:
-        print(f"ERROR {issue.code}: {issue.message}", file=sys.stderr)
+        location = " | ".join(value for value in (issue.doc_id, issue.section_id, issue.json_pointer) if value)
+        print(f"ERROR {issue.code}{' [' + location + ']' if location else ''}: {issue.message}", file=sys.stderr)
+    if len(blocking) > 10:
+        print(f"{len(blocking) - 10} additional errors are recorded in {output / 'issues.jsonl'}", file=sys.stderr)
     return 1 if args.strict and not ready else 0
 
 
@@ -156,6 +159,8 @@ def read_records(path):
 def load_run(path, root):
     path = Path(path)
     manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("chunker_version") != __version__:
+        raise ValueError(f"run uses chunker {manifest.get('chunker_version')}; current version is {__version__}. Rebuild into a fresh output directory to validate with current policies.")
     if set(manifest["artifacts"]) != set(ARTIFACTS):
         raise ValueError("manifest artifact inventory is incomplete")
     for name in ARTIFACTS:

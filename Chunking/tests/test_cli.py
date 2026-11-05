@@ -109,3 +109,16 @@ def test_validate_missing_prepared_environment_is_exit_two(tmp_path, document):
     output = tmp_path / "run"
     assert build(path, output) == 0
     assert main(["validate", "--run", str(output), "--project-root", str(tmp_path / "empty-root")]) == 2
+
+
+def test_older_policy_runs_get_a_clear_rebuild_message(tmp_path, document, capsys):
+    path = tmp_path / "source.jsonl"
+    path.write_text(json.dumps(document([{"type": "paragraph", "text": "Evidence."}])) + "\n")
+    output = tmp_path / "run"
+    assert build(path, output) == 0
+    manifest_path = output / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["chunker_version"] = "0.1.0"
+    manifest_path.write_text(json.dumps(manifest))
+    assert main(["validate", "--run", str(output), "--strict"]) == 1
+    assert "Rebuild into a fresh output directory" in capsys.readouterr().err

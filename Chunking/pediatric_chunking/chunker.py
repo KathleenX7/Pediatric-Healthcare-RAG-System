@@ -44,7 +44,7 @@ def chunk_document(document, config, tokenizer):
             result.issues.append(Issue(severity="error", code="heading_over_budget", message="heading/prefix alone exceeds input limit", doc_id=doc_id, section_id=section["section_id"]))
             continue
         try:
-            contexts, groups, grouped = section_rules(document, section, version, config.rules)
+            contexts, groups, grouped, layouts = section_rules(document, section, version, config.rules)
             units = []
             for block_index, block in enumerate(section["blocks"]):
                 if block_index in grouped and block_index not in groups:
@@ -82,14 +82,15 @@ def chunk_document(document, config, tokenizer):
                 flush()
                 overlap = overlap_suffix(document, previous, tokenizer, config.overlap_tokens)
                 if overlap and fits(overlap + unit.spans) and unit.kind == "prose":
-                    unit = Unit(overlap + unit.spans, unit.kind, unit.image_ids, flags=unit.flags)
+                    unit = Unit(overlap + unit.spans, unit.kind, unit.image_ids, flags=unit.flags, notes=unit.notes)
             pending.append(unit)
 
         for unit in units:
             try:
                 if unit.kind == "table":
                     flush()
-                    packed.extend(table_fragments(document, unit, fits))  # validate even small tables
+                    block_index = int(next(p.json_pointer for p in unit.spans if p.role == "body").split("/")[4])
+                    packed.extend(table_fragments(document, unit, fits, layouts.get(block_index)))
                 elif unit.kind == "list":
                     flush()
                     packed.extend(list_fragments(document, unit, fits))
@@ -124,7 +125,9 @@ def chunk_document(document, config, tokenizer):
                 raise ValueError("internal error: final rendered chunk exceeds token budget")
             review = sorted(set(unit.flags))
             if review:
-                result.issues.append(Issue(severity="error", code="token_fallback_review", message="source required a token-level fallback; inspect qualifications before indexing", doc_id=doc_id, section_id=section["section_id"]))
+                result.issues.append(Issue(severity="error", code="token_fallback_review", message=f"a source sentence plus heading/context exceeded the {config.max_tokens}-token ceiling; emitted fragment is {token_count} tokens and needs qualification review", doc_id=doc_id, section_id=section["section_id"], json_pointer=next(p.json_pointer for p in unit.spans if p.role == "body")))
+            if "image_token_fallback" in unit.notes:
+                result.issues.append(Issue(severity="info", code="image_token_fallback", message=f"supplied image text split by token-safe source offsets; emitted {token_count} tokens within the {config.max_tokens}-token ceiling", doc_id=doc_id, section_id=section["section_id"], json_pointer=next(p.json_pointer for p in unit.spans if p.role == "body")))
             identity = {"doc_id": doc_id, "version": version, "chunker": __version__,
                         "config": config.config_hash, "tokenizer": tokenizer.fingerprint,
                         "spans": [p.model_dump() for p in unit.spans], "text": text}
@@ -143,7 +146,8 @@ def chunk_document(document, config, tokenizer):
                 parent_section_id=section["parent_section_id"], heading_path=section["heading_path"],
                 chunk_index=index, chunk_type=unit.kind, text=text, embedding_text=final_input,
                 token_count=token_count, content_sha256=digest(text), source_spans=unit.spans,
-                table_rows=unit.table_rows, image_ids=associated, links=links,
+                table_rows=unit.table_rows, table_columns=unit.table_columns,
+                image_ids=associated, links=links, processing_notes=unit.notes,
                 permission_status=document["permission_status"], document_status=doc_status,
                 index_eligible=not review and (doc_status in {"current", "unverified"} or
                                                doc_status == "archived" and config.include_archived),

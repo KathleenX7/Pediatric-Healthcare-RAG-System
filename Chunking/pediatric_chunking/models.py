@@ -81,6 +81,8 @@ class SourceSpan(BaseModel):
     char_start: int = Field(ge=0)
     char_end: int = Field(ge=0)
     role: Literal["body", "context", "overlap", "alias"] = "body"
+    # Formatting between exact source substrings; never supplies source words.
+    separator: Literal["", "\n", "\n\n"] | None = None
 
     @model_validator(mode="after")
     def ordered(self):
@@ -103,7 +105,7 @@ class Issue(BaseModel):
 class Chunk(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     record_type: Literal["chunk"] = "chunk"
-    chunk_schema_version: str = "1.0"
+    chunk_schema_version: str = "1.1"
     chunk_id: str
     doc_id: str
     document_version: str
@@ -135,6 +137,7 @@ class Chunk(BaseModel):
     content_sha256: str
     source_spans: list[SourceSpan] = Field(min_length=1)
     table_rows: list[int] | None = None
+    table_columns: list[int] | None = None
     image_ids: list[str] = Field(default_factory=list)
     links: list[dict[str, str]] = Field(default_factory=list)
     page_start: int | None = None
@@ -147,6 +150,7 @@ class Chunk(BaseModel):
     age_group: str | None = None
     index_eligible: bool
     review_flags: list[str] = Field(default_factory=list)
+    processing_notes: list[str] = Field(default_factory=list)
 
 
 class ChunkingResult(BaseModel):

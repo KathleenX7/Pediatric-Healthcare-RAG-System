@@ -12,6 +12,8 @@ class Unit:
     image_ids: list = field(default_factory=list)
     table_rows: list | None = None
     flags: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+    table_columns: list | None = None
 
 
 def evidence(document, spans):
@@ -25,6 +27,8 @@ def evidence(document, spans):
         if previous and previous.json_pointer == part.json_pointer:
             if previous.char_end == part.char_start or output.endswith("\n"):
                 separator = ""
+        if part.separator is not None:
+            separator = part.separator if output else ""
         output += separator + text
         previous = part
     return output
@@ -47,4 +51,5 @@ def merge(units):
     return Unit(spans,
                 kind=units[0].kind if len({u.kind for u in units}) == 1 else "mixed",
                 image_ids=list(dict.fromkeys(i for u in units for i in u.image_ids)),
-                flags=list(dict.fromkeys(f for u in units for f in u.flags)))
+                flags=list(dict.fromkeys(f for u in units for f in u.flags)),
+                notes=list(dict.fromkeys(n for u in units for n in u.notes)))

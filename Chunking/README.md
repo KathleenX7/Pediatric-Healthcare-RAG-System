@@ -4,6 +4,8 @@ Turn crawler JSONL into smaller, source-linked passages for RAG. The default met
 
 Use **`structure_400.json`** for normal runs: a 400-token target and a 500-token maximum, including headings and context. Supplied image text is included as-is.
 
+The target is a preference; the maximum is the hard limit. Up to 40 tokens of prose overlap count **inside** that limit. Oversized source units still need splitting. Image-text token fallback is informational; ordinary prose fallback still requires review.
+
 Run all commands from the **repository root**: the folder containing `WebCrawler/` and `Chunking/`.
 
 ## 1. Set up once

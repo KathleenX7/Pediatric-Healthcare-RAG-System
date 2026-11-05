@@ -144,6 +144,8 @@ def audit(documents, chunks, config, tokenizer):
                        "max": max(lengths, default=0)},
             "short_chunks": sum(c.token_count < config.min_tokens_warning for c in chunks),
             "forced_split_chunks": sum(bool(c.review_flags) for c in chunks),
+            "image_token_fallback_chunks": sum("image_token_fallback" in c.processing_notes for c in chunks),
+            "reviewed_table_chunks": sum("reviewed_table_layout" in c.processing_notes for c in chunks),
             "source_characters": total, "covered_source_characters": found,
             "source_coverage": found / total if total else 1.0,
             "repeated_source_characters": max(0, all_characters - found),
@@ -167,7 +169,9 @@ def preview(documents, chunks, report):
             for chunk in chunks:
                 if chunk.doc_id != document["doc_id"] or chunk.section_id != section["section_id"]:
                     continue
-                parts.append(f"<article><div class='tag'>{chunk.chunk_id[:12]} · {chunk.chunk_type} · {chunk.token_count} tokens · index eligible: {chunk.index_eligible}</div><pre>{escape(chunk.embedding_text)}</pre><details><summary>Source spans and repeated context</summary>")
+                layout = f" · original columns {chunk.table_columns}" if chunk.table_columns is not None else ""
+                notes = " · " + ", ".join(chunk.processing_notes) if chunk.processing_notes else ""
+                parts.append(f"<article><div class='tag'>{chunk.chunk_id[:12]} · {chunk.chunk_type} · {chunk.token_count} tokens · index eligible: {chunk.index_eligible}{escape(layout + notes)}</div><pre>{escape(chunk.embedding_text)}</pre><details><summary>Source spans and repeated context</summary>")
                 for part in chunk.source_spans:
                     label = f"{part.json_pointer}[{part.char_start}:{part.char_end}] ({part.role})"
                     parts.append(f"<div class='{part.role}'><code>{escape(label)}</code><pre>{escape(excerpt(document, part))}</pre></div>")
