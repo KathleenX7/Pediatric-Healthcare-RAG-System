@@ -1,0 +1,14 @@
+{
+  "strategy": "structure_recursive",
+  "target_tokens": 500,
+  "max_tokens": 500,
+  "overlap_tokens": 50,
+  "min_tokens_warning": 80,
+  "source_allowlist": [
+    "HC_PEDIATRIC"
+  ],
+  "include_archived": false,
+  "model_lock": "Chunking/configs/model.lock.json",
+  "context_rules": "Chunking/configs/context_rules.json",
+  "cache_dir": "data/models"
+}

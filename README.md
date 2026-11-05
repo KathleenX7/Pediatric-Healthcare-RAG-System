@@ -1,5 +1,9 @@
 # Pediatric-Healthcare-RAG-System
 
+## Health Canada chunking
+
+The `Chunking/` package consumes normalized crawler JSONL and produces source-traceable, token-bounded chunks, manifests, audit statistics, and an HTML preview. See [Chunking/README.md](Chunking/README.md) for installation, build/validate/inspect commands, tests, and current scope. Health Canada is supported initially; CPS integration is deferred.
+
 ## Get sample documents 
 Command Format: 
 
