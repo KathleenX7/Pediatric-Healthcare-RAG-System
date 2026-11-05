@@ -1,71 +1,36 @@
-### Running Health Canada
+## Running Web Crawler
+Command Format: 
+
+```bash
+scrapy crawl [spider] [filter] -O data/extracted/[file].jsonl -s CLOSESPIDER_ITEMCOUNT=[item_limit]
 ```
+
+- `[spider]`: `health_canada` or `cps`
+- `[filter]` (optional): limits what gets crawled. Each spider has its own:
+  - `health_canada`: `-a only=[path prefix]`, e.g. `-a only=/en/health-canada/services/safe-sleep/`
+  - `cps`: `-a source_id=[CPS_DOCUMENTS | CPS_CURRENT | CPS_TOOLS]`
+- `-O` overwrites the output file (`-o` appends instead).
+- `[item_limit]`: stop after about this many documents. The crawl usually returns a few more,
+  because pages that are already downloading still finish.
+  - Crawls are also capped at 20 pages by `CLOSESPIDER_PAGECOUNT` in `settings.py`. For a full crawl,
+    add `-s CLOSESPIDER_ITEMCOUNT=0 -s CLOSESPIDER_PAGECOUNT=0`.
+
+  
+The result isn't going to be exactly `CLOSESPIDER_ITEMCOUNT`. With basic testing, I'm getting 1 more than the number specified. 
+
+If you care about the technical reason: the code stops scraping when it reaches `CLOSESPIDER_ITEMCOUNT` documents found. Thus, if it started parsing the `CLOSESPIDER_ITEMCOUNT + 1` document, it could finish processing before the program ends. 
+
+Example for ~5 documents: 
+
+```bash
 cd WebCrawler
-scrapy crawl health_canada -O data/extracted/health_canada.jsonl
+
+scrapy crawl health_canada -a only=/en/health-canada/ -O data/extracted/hc_5.jsonl -s CLOSESPIDER_ITEMCOUNT=5
+
+scrapy crawl cps -O data/extracted/cps_5.jsonl -s CLOSESPIDER_ITEMCOUNT=5
 ```
 
-### Running CPS
+If you care about the number of documents extracted: 
+```bash
+grep -c '"record_type": "document"' data/extracted/cps_5.jsonl
 ```
-cd WebCrawler
-scrapy crawl cps -O data/extracted/cps.jsonl
-```
-
-### Output format
-Both spiders write one document per line, built by `normalize.py`. CPS also writes
-`discovery` and `category_candidate` records, so filter on `record_type == "document"`.
-
-```json
-{
-  "record_type": "document",
-  "doc_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce",
-  "source_id": "HC_PEDIATRIC",
-  "publisher": "Health Canada",
-  "title": "Cribs, cradles and bassinets",
-  "canonical_url": "https://www.canada.ca/...",
-  "requested_url": "https://www.canada.ca/...",
-  "document_type": "web_page",
-  "language": "en",
-  "published_at": "2011-11-15",
-  "published_at_on_page": "2024-11-20",
-  "updated_at": "2025-11-03",
-  "reaffirmed_at": null,
-  "retrieved_at": "2026-11-03T22:41:23+00:00",
-  "permission_status": "approved_full_text",
-  "content_sha256": "...",
-  "extraction_method": "lxml",
-  "extraction_success": true,
-  "schema_version": "1.0",
-  "references": [],
-  "sections": [
-    {
-      "section_id": "s7",
-      "order": 7,
-      "level": 3,
-      "heading": "Baby boxes",
-      "heading_path": ["Cribs, cradles and bassinets", "Other products", "Baby boxes"],
-      "parent_section_id": "s6",
-      "blocks": [
-        {"type": "paragraph", "text": "A baby box is..."},
-        {
-          "type": "image",
-          "image_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce:img2",
-          "image_url": "https://www.canada.ca/.../fig1-en.jpg",
-          "linked_url": null,
-          "alt_text": null,
-          "caption": "Figure 1.",
-          "text_description": "A line drawing shows a bare crib...",
-          "text_description_source": "publisher"
-        },
-        {"type": "list", "lead_in": "Also follow these guidelines:", "text": "- remove all items\n- ..."}
-      ]
-    }
-  ]
-}
-```
-
-- **Block types:** `paragraph`, `list`, `table`, `callout` and `image`. Text blocks can have `links`.
-- **Tables:** `text` is Markdown, with `caption` and optional `footnotes` fields.
-- **Images:** `image` blocks sit in `blocks` where they appear in the article. They have no
-  `text` field; use `caption`, `alt_text` or `text_description`. An image inside a paragraph
-  or list is placed right after that block.
-- **References:** the source's reference list, in order, so `[17]` in the text is `references[16]`.
