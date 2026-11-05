@@ -32,8 +32,16 @@ PEDIATRIC_TERMS = re.compile(
 # Additional filtering options: 
 # Keep any articles under these links 
 INCLUDE_WHOLE = ()
-# Sections skipped even if they match
-EXCLUDE = ()
+# Sections skipped even if they match (relative to each source's allowed path):
+# news, corporate reports, funding calls, consultations and video descriptions
+EXCLUDE = (
+    "news/",
+    "corporate/",
+    "programs/",
+    "campaigns/",
+    "services/video/",
+    "services/funding-opportunities/",
+)
 
 # canada.ca template parts inside <main> that aren't page content
 BOILERPLATE = (

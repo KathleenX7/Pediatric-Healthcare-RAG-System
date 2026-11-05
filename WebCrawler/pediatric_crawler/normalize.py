@@ -2,14 +2,18 @@
 Shared document format for all spiders.
 
 Each spider finds its content root and removes site-specific boilerplate, then
-`extract_content` turns that root into sections of typed blocks, plus separate
-stores for images and references. `build_document` adds the metadata.
+`extract_content` turns that root into sections of typed blocks, with images as
+blocks where they appear, plus a separate store for references.
+`build_document` adds the metadata.
 """
 import hashlib
 import json
 import re
 import unicodedata
 from urllib.parse import urlsplit
+import io, requests
+from PIL import Image
+import pytesseract
 
 SCHEMA_VERSION = "1.0"
 
@@ -36,7 +40,8 @@ TEXT_DESCRIPTION = re.compile(r"\b(text|long) (version|description)\b", re.IGNOR
 
 ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
 # Windows-1252 bytes that were decoded as Latin-1, e.g. \x92 for an apostrophe.
-MIS_DECODED = re.compile("[\x80-\x9f]")
+MIS_DECODED = re.compile("[\x80-\x9f]") 
+MIN_WORD_CONF = 60
 
 
 def _fix_mis_decoded(match):
@@ -278,7 +283,7 @@ class _Extractor:
         self.urljoin = urljoin
         self.skip_heading = skip_heading
         self.sections = []
-        self.images = []
+        self.images = []  # every image block, in page order
         self.references = []
         self.image_urls = set()
         self.path = []  # open headings: (level, heading, section_id)
@@ -353,6 +358,31 @@ class _Extractor:
 
     # Images
 
+    def ocr_image(self, url):
+        try:
+            img = Image.open(io.BytesIO(requests.get(url, timeout=30).content))
+            
+            # set background for pngs to be white
+            img = img.convert("RGBA")
+            background = Image.new("RGBA", img.size, "white")
+            background.alpha_composite(img)            # transparent → white, not black
+            img = background.convert("L")
+            if img.width < 1000:
+                img = img.resize((img.width * 3, img.height * 3), Image.LANCZOS)
+            
+            data = pytesseract.image_to_data(img, config="--psm 3", output_type=pytesseract.Output.DICT
+        )
+        except Exception as error:
+            return None
+        
+        words = [(w, float(c)) for w, c in zip(data["text"], data["conf"])
+            if w.strip() and float(c) >= 0]
+        if not words or sum(c for _, c in words) / len(words) < MIN_WORD_CONF:
+            return None
+        
+        kept = [w for w, c in words if c >= MIN_WORD_CONF]
+        return " ".join(kept) if len(kept) >= 3 else None
+
     def add_image(self, image, caption=None, text_description=None):
         source = (image.get("src") or "").strip()
         if not source or source.startswith("data:"):
@@ -367,18 +397,20 @@ class _Extractor:
         if TEXT_DESCRIPTION.search(alt_text):
             alt_text = ""
 
-        record = {
+        block = {
+            "type": "image",
             "image_id": f"{self.doc_id}:img{len(self.images)}",
-            "section_id": self.current_section()["section_id"],
             "image_url": url,
             "linked_url": self.urljoin(links[0]) if links else None,
             "alt_text": alt_text or None,
             "caption": caption,
             "text_description": text_description,
             "text_description_source": "publisher" if text_description else None,
+            "text": self.ocr_image(url),
         }
-        self.images.append(record)
-        return record
+        self.images.append(block)
+        self.add_blocks(block)
+        return block
 
     def add_images(self, element):
         for image in element.iter("img"):
@@ -418,7 +450,7 @@ class _Extractor:
             summaries
             and self.images
             and self.section is not None
-            and self.images[-1]["section_id"] == self.section["section_id"]
+            and any(block is self.images[-1] for block in self.section["blocks"])
             and TEXT_DESCRIPTION.search(element_text(summaries[0]))
         )
 
@@ -520,18 +552,24 @@ class _Extractor:
 
 
 def _attach_lead_ins(sections):
-    """Move a "...:" paragraph onto the list it introduces."""
+    """
+    Move a "...:" paragraph onto the list it introduces. Images between the
+    two don't separate them; they stay where they are, before the list.
+    """
     for section in sections:
         blocks = []
         for block in section["blocks"]:
-            previous = blocks[-1] if blocks else None
+            index = len(blocks) - 1
+            while index >= 0 and blocks[index]["type"] == "image":
+                index -= 1
+            previous = blocks[index] if index >= 0 else None
             if (
                 block["type"] == "list"
                 and previous is not None
                 and previous["type"] == "paragraph"
                 and previous["text"].endswith(":")
             ):
-                blocks.pop()
+                del blocks[index]
                 block["lead_in"] = previous["text"]
                 links = previous.get("links", []) + block.get("links", [])
                 if links:
@@ -543,6 +581,9 @@ def _attach_lead_ins(sections):
 def extract_content(root, doc_id, title, urljoin, skip_heading=lambda heading: False):
     """
     Turn a cleaned content root into (sections, images, references).
+
+    Images are `image` blocks inside their sections. `images` lists those same
+    blocks in page order, for callers that want them all at once.
 
     `skip_heading` drops a section and anything nested under it.
     """
@@ -577,13 +618,18 @@ def build_document(
     dates,
     retrieved_at,
     sections,
-    images,
     references,
+    images=None,
     published_at_on_page=None,
 ):
-    """Assemble the JSONL record. Every spider emits exactly these fields."""
+    """
+    Assemble the JSONL record. Every spider emits exactly these fields.
+
+    `images` is accepted for older callers but not written: images are already
+    blocks inside `sections`.
+    """
     content = json.dumps(
-        {"sections": sections, "images": images, "references": references},
+        {"sections": sections, "references": references},
         ensure_ascii=False,
         sort_keys=True,
     )
@@ -607,7 +653,6 @@ def build_document(
         "extraction_method": "lxml",
         "extraction_success": bool(sections),
         "schema_version": SCHEMA_VERSION,
-        "images": images,
         "references": references,
         "sections": sections,
     }

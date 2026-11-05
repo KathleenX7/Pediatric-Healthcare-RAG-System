@@ -99,8 +99,11 @@ def test_image_between_lead_in_and_list_does_not_separate_them():
         '<p>Check for:</p><div><img src="/a.jpg" alt="A"></div><ul><li>one</li></ul>'
     )
 
-    assert sections[0]["blocks"][0]["lead_in"] == "Check for:"
-    assert images[0]["image_url"] == "https://example.org/a.jpg"
+    blocks = sections[0]["blocks"]
+    assert [b["type"] for b in blocks] == ["image", "list"]
+    assert blocks[0]["image_url"] == "https://example.org/a.jpg"
+    assert blocks[1]["lead_in"] == "Check for:"
+    assert images == [blocks[0]]
 
 
 def test_nested_and_numbered_lists():
@@ -142,38 +145,50 @@ def test_callout_keeps_heading_and_list_in_one_block():
     ]
 
 
-def test_images_go_to_separate_store_with_section_and_description():
+def test_images_are_blocks_in_page_order_with_description():
     sections, images, _ = extract(
-        '<h2>A</h2><figure><figcaption>Figure 1.</figcaption>'
+        '<h2>A</h2><p>Before</p><figure><figcaption>Figure 1.</figcaption>'
         '<img src="/f.jpg" alt="Figure 1. Text version below.">'
         "<details><summary>Figure 1 - Text description</summary><p>A crib.</p></details>"
-        '</figure><a href="/big.pdf"><img src="/g.jpg" alt=" A cradle "></a>'
+        '</figure><p>Between</p><a href="/big.pdf"><img src="/g.jpg" alt=" A cradle "></a>'
         '<img src="/f.jpg" alt="Duplicate"><img src="data:image/png;base64,AA==">'
+        "<h2>B</h2><p>After</p>"
     )
 
-    assert sections[0]["blocks"] == []
-    assert images == [
+    assert sections[0]["blocks"] == [
+        {"type": "paragraph", "text": "Before"},
         {
+            "type": "image",
             "image_id": "doc:img0",
-            "section_id": "s0",
             "image_url": "https://example.org/f.jpg",
             "linked_url": None,
             "alt_text": None,
             "caption": "Figure 1.",
             "text_description": "A crib.",
             "text_description_source": "publisher",
+            "text": None,
         },
+        {"type": "paragraph", "text": "Between"},
         {
+            "type": "image",
             "image_id": "doc:img1",
-            "section_id": "s0",
             "image_url": "https://example.org/g.jpg",
             "linked_url": "https://example.org/big.pdf",
             "alt_text": "A cradle",
             "caption": None,
             "text_description": None,
             "text_description_source": None,
+            "text": None,
         },
     ]
+    assert sections[1]["blocks"] == [{"type": "paragraph", "text": "After"}]
+    assert images == [sections[0]["blocks"][1], sections[0]["blocks"][3]]
+
+
+def test_image_inside_paragraph_goes_after_it():
+    sections, _, _ = extract('<p>Text <img src="/a.jpg"> more</p><p>Next</p>')
+
+    assert [b["type"] for b in sections[0]["blocks"]] == ["paragraph", "image", "paragraph"]
 
 
 def test_description_right_after_figure_attaches_to_it():
@@ -183,7 +198,7 @@ def test_description_right_after_figure_attaches_to_it():
     )
 
     assert images[0]["text_description"] == "A chart."
-    assert sections[0]["blocks"] == []
+    assert [b["type"] for b in sections[0]["blocks"]] == ["image"]
 
 
 def test_download_notices_are_removed():
@@ -193,4 +208,4 @@ def test_download_notices_are_removed():
     )
 
     assert images[0]["caption"] is None
-    assert [b["text"] for b in sections[0]["blocks"]] == ["Body"]
+    assert [b["text"] for b in sections[0]["blocks"]] == [None, "Body"]

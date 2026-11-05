@@ -40,7 +40,7 @@ def test_uses_shared_top_level_format(parsed_document):
     assert parsed_document["doc_id"].startswith("hc_pediatric:acetaminophen-and-children:")
     assert parsed_document["canonical_url"] == URL
     assert parsed_document["language"] == "en"
-    assert parsed_document["images"] == []
+    assert "images" not in parsed_document
     for legacy in ("source_url", "figures", "figure_count", "section_count"):
         assert legacy not in parsed_document
 

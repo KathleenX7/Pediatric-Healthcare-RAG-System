@@ -35,18 +35,6 @@ Both spiders write one document per line, built by `normalize.py`. CPS also writ
   "extraction_method": "lxml",
   "extraction_success": true,
   "schema_version": "1.0",
-  "images": [
-    {
-      "image_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce:img2",
-      "section_id": "s2",
-      "image_url": "https://www.canada.ca/.../fig1-en.jpg",
-      "linked_url": null,
-      "alt_text": null,
-      "caption": "Figure 1.",
-      "text_description": "A line drawing shows a bare crib...",
-      "text_description_source": "publisher"
-    }
-  ],
   "references": [],
   "sections": [
     {
@@ -58,6 +46,16 @@ Both spiders write one document per line, built by `normalize.py`. CPS also writ
       "parent_section_id": "s6",
       "blocks": [
         {"type": "paragraph", "text": "A baby box is..."},
+        {
+          "type": "image",
+          "image_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce:img2",
+          "image_url": "https://www.canada.ca/.../fig1-en.jpg",
+          "linked_url": null,
+          "alt_text": null,
+          "caption": "Figure 1.",
+          "text_description": "A line drawing shows a bare crib...",
+          "text_description_source": "publisher"
+        },
         {"type": "list", "lead_in": "Also follow these guidelines:", "text": "- remove all items\n- ..."}
       ]
     }
@@ -65,7 +63,9 @@ Both spiders write one document per line, built by `normalize.py`. CPS also writ
 }
 ```
 
-- **Block types:** `paragraph`, `list`, `table` and `callout`. Any block can have `links`.
+- **Block types:** `paragraph`, `list`, `table`, `callout` and `image`. Text blocks can have `links`.
 - **Tables:** `text` is Markdown, with `caption` and optional `footnotes` fields.
-- **Images:** these are kept in `images`, not in `blocks`. `section_id` shows where each one appeared.
+- **Images:** `image` blocks sit in `blocks` where they appear in the article. They have no
+  `text` field; use `caption`, `alt_text` or `text_description`. An image inside a paragraph
+  or list is placed right after that block.
 - **References:** the source's reference list, in order, so `[17]` in the text is `references[16]`.
