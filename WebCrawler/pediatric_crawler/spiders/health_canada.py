@@ -13,15 +13,15 @@ from pediatric_crawler.normalize import (
 )
 from pediatric_crawler.source_registry import load_sources
 
-# Registry source_id -> sitemap. Path, publisher and permission come from
-# source_registry.csv.
+# -------------------------------- CONSTANTS --------------------------------
 SITEMAPS = {
     "HC_PEDIATRIC": "https://www.canada.ca/en/health-canada.sitemap.xml",
     "PHAC_PEDIATRIC": "https://www.canada.ca/en/public-health.sitemap.xml",
 }
 
 # Matched against the URL path; canada.ca slugs are hyphen-separated, so \b
-# splits words (e.g. "kids" matches, "kidney" doesn't).
+# splits words
+# TODO: verify that these terms are comprehensive 
 PEDIATRIC_TERMS = re.compile(
     r"infant|bab(?:y|ies)|newborn|neonat|toddler|child|\bkids?\b|youth"
     r"|\bteens?\b|teenager|adolescen|\byoung\b|school|pregnan|breast-?feed"
@@ -29,23 +29,11 @@ PEDIATRIC_TERMS = re.compile(
     r"|stroller|car-seat|high-chair|pacifier|soother"
 )
 
-# Kept regardless of keywords: pediatric content whose URLs don't say so
-INCLUDE_WHOLE = (
-    "/en/public-health/services/canadian-immunization-guide",
-    "/en/public-health/services/publications/healthy-living/canadian-immunization-guide-part-",
-    "/en/public-health/services/immunization/vaccine-preventable-diseases/",
-)
-
-# Sections (relative to each source's allowed path) skipped even if they match:
-# news, corporate reports, funding calls, consultations and video descriptions
-EXCLUDE = (
-    "news/",
-    "corporate/",
-    "programs/",
-    "campaigns/",
-    "services/video/",
-    "services/funding-opportunities/",
-)
+# Additional filtering options: 
+# Keep any articles under these links 
+INCLUDE_WHOLE = ()
+# Sections skipped even if they match
+EXCLUDE = ()
 
 # canada.ca template parts inside <main> that aren't page content
 BOILERPLATE = (
@@ -63,7 +51,6 @@ BOILERPLATE = (
 PAGE_LABEL = re.compile(r"(organization|date published)\s*:", re.IGNORECASE)
 PAGE_DATE = re.compile(r"date published\s*:\s*(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
 
-# Navigation sections, not content
 SKIP_HEADINGS = {"on this page", "table of contents", "related links"}
 
 # (URL path marker, document_type), first match wins; otherwise "web_page"
@@ -75,7 +62,6 @@ DOCUMENT_TYPES = (
     ("/drugs-health-products/", "drug_health_product_info"),
     ("/publications/", "publication"),
 )
-
 
 class HealthCanadaSpider(SitemapSpider):
     name = "health_canada"
@@ -100,12 +86,21 @@ class HealthCanadaSpider(SitemapSpider):
         for entry in entries:
             path = urlparse(entry["loc"]).path
             source = self.source_for(path)
-            if source is None or (self.only and not path.startswith(self.only)):
+            
+            # Ignore if there is no source
+            if source is None:
                 continue
+            # Ignore if it does not begin with the assigned self.only url
+            if self.only and not path.startswith(self.only):
+                continue
+            # Ignore if it contains an excluded path
             if path.removeprefix(source["allowed_paths"]).startswith(EXCLUDE):
                 continue
-            if path.startswith(INCLUDE_WHOLE) or PEDIATRIC_TERMS.search(path.lower()):
-                yield entry
+            # Ignore if it doesn't satisfy one of the filter inclusions 
+            if not path.startswith(INCLUDE_WHOLE) and not PEDIATRIC_TERMS.search(path.lower()):
+                continue 
+            
+            yield entry
 
     @staticmethod
     def extract_document_content(response, doc_id, title):
