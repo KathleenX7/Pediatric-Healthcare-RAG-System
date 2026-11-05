@@ -42,6 +42,10 @@ EXCLUDE = (
     "services/video/",
     "services/funding-opportunities/",
 )
+# Keep pages titled "ARCHIVED - ...". canada.ca keeps them for reference only, so
+# they may be out of date. Archived status is only in the page title, so these
+# pages are still downloaded, just not saved.
+INCLUDE_ARCHIVED = True
 
 # canada.ca template parts inside <main> that aren't page content
 BOILERPLATE = (
@@ -172,6 +176,8 @@ class HealthCanadaSpider(SitemapSpider):
             or response.css("title").xpath("normalize-space(.)").get()
             or ""
         ).strip()
+        if not INCLUDE_ARCHIVED and title.upper().startswith("ARCHIVED"):
+            return
         canonical_url = response.urljoin(
             response.css('link[rel="canonical"]::attr(href)').get() or response.url
         )
