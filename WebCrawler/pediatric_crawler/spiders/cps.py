@@ -10,7 +10,10 @@ from pediatric_crawler.normalize import (
     extract_content,
     make_doc_id,
     page_language,
+    normalize_pdf_url,
+    is_pdf_url,
 )
+from pediatric_crawler.pdf import extract_pdf_document
 from pediatric_crawler.source_registry import load_sources
 
 # Remove page furniture before extracting sections, images, and references
@@ -45,6 +48,7 @@ class CpsSpider(scrapy.Spider):
             publisher="Canadian Paediatric Society"
         )
         self.seen_documents = set()
+        self.seen_pdfs = set()
 
     async def start(self):
         for source in self.sources:
@@ -193,7 +197,7 @@ class CpsSpider(scrapy.Spider):
         }
 
     @staticmethod
-    def extract_page_content(response, doc_id, title, page_type):
+    def extract_page_content(response, doc_id, title, page_type, pdf_links=None, pdf_source_id=None):
         # Prefer the statement wrapper for clinical documents.
         wrapper = response.css(".statement-wrapper")
 
@@ -267,6 +271,8 @@ class CpsSpider(scrapy.Spider):
             title,
             response.urljoin,
             skip_heading=skip_heading,
+            pdf_links=pdf_links,
+            pdf_source_id=pdf_source_id,
         )
 
     @staticmethod
@@ -302,7 +308,8 @@ class CpsSpider(scrapy.Spider):
             response.css('link[rel="canonical"]::attr(href)').get() or response.url
         ))
         doc_id = make_doc_id(source["source_id"], canonical_url)
-        sections, images, references = self.extract_page_content(response, doc_id, title, page_type="document")
+        pdf_links = []
+        sections, images, references = self.extract_page_content(response, doc_id, title, page_type="document", pdf_links=pdf_links, pdf_source_id=source["source_id"])
         if not sections or not any(section["blocks"] for section in sections):
             self.logger.warning(
                 "Skipping document with no extracted content: %s",
@@ -323,6 +330,7 @@ class CpsSpider(scrapy.Spider):
             images=images,
             references=references,
         )
+        yield from self.schedule_pdfs(pdf_links, source)
 
     def parse_documents(self, response, source):
         for url in self.discover_links(response, source):
@@ -368,8 +376,9 @@ class CpsSpider(scrapy.Spider):
             or response.url
         ))
         doc_id = make_doc_id(source["source_id"], canonical_url)
+        pdf_links = []
         sections, images, references = self.extract_page_content(
-            response, doc_id, title, page_type="tool"
+            response, doc_id, title, page_type="tool", pdf_links=pdf_links, pdf_source_id=source["source_id"]
         )
 
         if sections and any(section["blocks"] for section in sections):
@@ -387,6 +396,7 @@ class CpsSpider(scrapy.Spider):
                 images=images,
                 references=references,
             )
+            yield from self.schedule_pdfs(pdf_links, source)
         else:
             self.logger.warning(
                 "No extractable content: %s", response.url
@@ -411,4 +421,41 @@ class CpsSpider(scrapy.Spider):
                 url,
                 callback=self.parse_tool,
                 cb_kwargs={"source": source, "depth": 1},
+            )
+
+    def schedule_pdfs(self, pdf_links, source):
+        for pdf_link in pdf_links:
+            url = normalize_pdf_url(pdf_link["url"])
+            title = pdf_link["title"]
+            if not is_pdf_url(url) or url in self.seen_pdfs:
+                continue
+
+            self.seen_pdfs.add(url)
+
+            yield scrapy.Request(
+                url,
+                callback=self.parse_pdf,
+                cb_kwargs={
+                    "source": source,
+                    "canonical_pdf_url": url,
+                    "title_hint": title,
+                },
+                meta={"allow_offsite": True},
+            )
+
+
+    def parse_pdf(self, response, source, canonical_pdf_url, title_hint):
+        document = extract_pdf_document(
+            response.body,
+            canonical_pdf_url,
+            source,
+            requested_url=response.url,
+            title_hint=title_hint,
+        )
+
+        if document:
+            yield document
+        else:
+            self.logger.warning(
+                "PDF extraction failed: %s", response.url
             )

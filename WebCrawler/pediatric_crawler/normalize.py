@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 import unicodedata
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 import io, requests
 from PIL import Image
 import pytesseract
@@ -345,7 +345,7 @@ def _is_callout(element):
 
 
 class _Extractor:
-    def __init__(self, doc_id, title, urljoin, skip_heading):
+    def __init__(self, doc_id, title, urljoin, skip_heading, pdf_links=None, pdf_source_id=None):
         self.doc_id = doc_id
         self.title = title
         self.urljoin = urljoin
@@ -358,6 +358,10 @@ class _Extractor:
         self.section = None
         self.skip_below = None  # level of the skipped heading we're inside
         self.in_references = False
+        self.pdf_links = pdf_links
+        self.pdf_source_id = pdf_source_id
+        self.pdf_urls = set()
+        self.image_pdf_alternatives = set()
 
     # Sections
 
@@ -421,9 +425,60 @@ class _Extractor:
         return self.section
 
     def add_blocks(self, *blocks):
-        if blocks:
-            self.current_section()["blocks"].extend(blocks)
+        for block in blocks:
+            self.current_section()["blocks"].append(block)
 
+            if self.pdf_links is None or not self.pdf_source_id:
+                continue
+
+            if block.get("type") not in {
+                "paragraph", "list", "table", "callout"
+            }:
+                continue
+
+            for link in block.get("links", []):
+                url = normalize_pdf_url(link["url"])
+
+                if not is_pdf_url(url):
+                    continue
+
+                if url in self.image_pdf_alternatives:
+                    continue
+
+                linked_doc_id = make_pdf_doc_id(url)
+
+                self.current_section()["blocks"].append({
+                    "type": "document_link",
+                    "text": link["text"],
+                    "url": url,
+                    "linked_doc_id": linked_doc_id,
+                })
+
+                if url not in self.pdf_urls:
+                    self.pdf_urls.add(url)
+                    self.pdf_links.append({
+                        "url": url,
+                        "title": link["text"],
+                    })
+
+    # PDF Links
+    
+    def add_pdf_link(self, anchor):
+        href = anchor.get("href", "")
+        url = self.urljoin(href)
+        if not urlsplit(url).path.lower().endswith(".pdf"):
+            return
+        linked_doc_id = make_doc_id("PDF", url)
+        self.add_blocks({
+            "type": "document_link",
+            "text": element_text(anchor),
+            "url": url,
+            "linked_doc_id": linked_doc_id,
+        })
+        if url not in self.pdf_urls:
+            self.pdf_urls.add(url)
+            self.pdf_links.append(url)
+    
     # Images
 
     def ocr_image(self, url):
@@ -666,7 +721,7 @@ def _attach_lead_ins(sections):
         section["blocks"] = blocks
 
 
-def extract_content(root, doc_id, title, urljoin, skip_heading=lambda heading: False):
+def extract_content(root, doc_id, title, urljoin, skip_heading=lambda heading: False, pdf_links=None, pdf_source_id=None):
     """
     Turn a cleaned content root into (sections, images, references).
 
@@ -675,9 +730,22 @@ def extract_content(root, doc_id, title, urljoin, skip_heading=lambda heading: F
 
     `skip_heading` drops a section and anything nested under it.
     """
-    extractor = _Extractor(doc_id, title, urljoin, skip_heading)
+    extractor = _Extractor(
+        doc_id, title, urljoin, skip_heading,
+        pdf_links=pdf_links,
+        pdf_source_id=pdf_source_id,
+    )
+
+    # PDF alternatives linked directly from images are handled
+    # by the existing image-processing pipeline.
+    for anchor in root.xpath(".//a[@href][.//img]"):
+        alternative = normalize_pdf_url(urljoin(anchor.get("href")))
+        if is_pdf_url(alternative):
+            extractor.image_pdf_alternatives.add(alternative)
+
     extractor.walk(root)
     _attach_lead_ins(extractor.sections)
+
     return extractor.sections, extractor.images, extractor.references
 
 
@@ -687,6 +755,39 @@ def make_doc_id(source_id, canonical_url):
     slug = re.sub(r"\.html?$", "", path.rsplit("/", 1)[-1]) or "index"
     digest = hashlib.sha256(canonical_url.encode("utf-8")).hexdigest()[:8]
     return f"{source_id.lower()}:{slug}:{digest}"
+
+
+def make_pdf_doc_id(url):
+    return make_doc_id("pdf", normalize_pdf_url(url))
+
+
+def normalize_pdf_url(url):
+    """Stable URL for a PDF: strip fragments and tracking parameters."""
+    parts = urlsplit(url)
+    tracking = {"fbclid", "gclid", "msclkid"}
+
+    query = urlencode(sorted(
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not key.lower().startswith("utm_")
+        and key.lower() not in tracking
+    ))
+
+    return urlunsplit((
+        parts.scheme.lower(),
+        parts.netloc.lower(),
+        parts.path,
+        query,
+        "",
+    ))
+
+
+def is_pdf_url(url):
+    parts = urlsplit(url)
+    return (
+        parts.scheme.lower() == "https"
+        and parts.path.lower().endswith(".pdf")
+    )
 
 
 def page_language(response):
