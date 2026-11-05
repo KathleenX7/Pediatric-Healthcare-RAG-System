@@ -13,8 +13,7 @@ from pediatric_crawler.normalize import (
 )
 from pediatric_crawler.source_registry import load_sources
 
-# Page furniture inside .statement-wrapper. The title and dates are stored as
-# metadata, and hide-for-print wraps the permission notice and promo images.
+# Remove page furniture before extracting sections, images, and references
 BOILERPLATE = (
     ".//script | .//style | .//h1"
     " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' hide-for-print ')]"
@@ -24,12 +23,10 @@ BOILERPLATE = (
     " | .//a[contains(@href, '/test-your-knowledge')]"
 )
 
-# Author lists and back matter. The reference list is kept separately.
 SKIP_HEADING = re.compile(
     r"principal author|acknowledg|committee\b|conflict of interest|funding",
     re.IGNORECASE,
 )
-
 
 class CpsSpider(scrapy.Spider):
     name = "cps"
@@ -47,346 +44,142 @@ class CpsSpider(scrapy.Spider):
         self.sources = load_sources(
             publisher="Canadian Paediatric Society"
         )
-
         self.seen_documents = set()
-        self.seen_discoveries = set()
-
-        for source in self.sources:
-            self.logger.info(
-                "Loaded source: %s (%s) [%s]",
-                source["source_id"],
-                source["base_url"],
-                source["permission_status"],
-            )
 
     async def start(self):
-        """
-        Schedule requests only for sources explicitly approved
-        for crawling.
-        """
         for source in self.sources:
             if getattr(self, "source_id", None) and source["source_id"] != self.source_id:
                 continue
-            source_id = source["source_id"]
-            status = source["permission_status"]
-            
-            if status not in {
-                "approved_full_text",
-                "metadata_only",
-                "link_only",
+            if source["permission_status"] not in {
+                "approved_full_text", "metadata_only", "link_only"
             }:
-                self.logger.info(
-                    "Skipping %s: permission status is %s",
-                    source_id,
-                    status,
-                )
                 continue
-
-            callback_name = self.CALLBACKS.get(source_id)
-
+            callback_name = self.CALLBACKS.get(source["source_id"])
             if callback_name is None:
-                self.logger.warning(
-                    "No parser configured for %s",
-                    source_id,
-                )
+                self.logger.warning("No parser for %s", source["source_id"])
                 continue
-            
-            callback = getattr(self, callback_name)
-
             yield scrapy.Request(
-                url=source["base_url"],
-                callback=callback,
+                source["base_url"],
+                callback=getattr(self, callback_name),
                 cb_kwargs={"source": source},
             )
 
-    
-    
     @staticmethod
-    def extract_document_content(response, doc_id, title):
-        """
-        Convert a CPS article to the shared format.
-        Returns (sections, images, references).
-        """
-        wrapper = response.css(".statement-wrapper")
-        if not wrapper:
-            return [], [], []
+    def normalize_url(url):
+        parts = urlsplit(url)
+        tracking = {"fbclid", "gclid", "msclkid"}
+        query = urlencode(sorted(
+            (key, value)
+            for key, value in parse_qsl(parts.query, keep_blank_values=True)
+            if not key.lower().startswith("utm_") and key.lower() not in tracking
+        ))
+        return urlunsplit((
+            parts.scheme.lower(), parts.netloc.lower(),
+            parts.path.rstrip("/") or "/", query, ""
+        ))
 
-        root = html.fromstring(wrapper[0].get())
+    @staticmethod
+    def is_allowed_url(url, source):
+        parts = urlsplit(url)
+        domains = {d.strip().lower() for d in source["allowed_domains"].split(";") if d.strip()}
+        paths = [p.strip().rstrip("/") for p in source["allowed_paths"].split(";") if p.strip()]
+        return (
+            parts.scheme == "https"
+            and parts.hostname in domains
+            and any(parts.path == p or parts.path.startswith(p + "/") for p in paths)
+        )
 
-        for element in root.xpath(BOILERPLATE):
-            element.drop_tree()
+    @staticmethod
+    def classify_document(url):
+        path = urlsplit(url).path
+        if path.startswith("/en/documents/position/"):
+            return "position_statement"
+        if path.startswith("/en/documents/practice-point/"):
+            return "practice_point"
+        return None
+    
+    def discover_links(self, response, source):
+        for href in response.css("a[href]::attr(href)").getall():
+            url = self.normalize_url(response.urljoin(href))
+            if self.is_allowed_url(url, source):
+                yield url
 
-        return extract_content(
-            root,
-            doc_id,
-            title,
-            response.urljoin,
-            skip_heading=lambda heading: bool(SKIP_HEADING.search(heading)),
+    def request_document(self, url, source):
+        # Discovery is internal; only parse_document yields exported items.
+        if not self.classify_document(url):
+            return None
+        if source["permission_status"] != "approved_full_text":
+            return None
+        if url in self.seen_documents:
+            return None
+        self.seen_documents.add(url)
+        document_source = (
+            self.sources.get("CPS_DOCUMENTS")
+            if source["source_id"] == "CPS_CURRENT"
+            else source
+        )
+        return scrapy.Request(
+            url,
+            callback=self.parse_document,
+            cb_kwargs={"source": document_source},
         )
 
     @staticmethod
     def extract_dates(response):
-        """
-        Extract CPS publication, revision, and reaffirmation dates.
-        Return dates in YYYY-MM-DD format where possible.
-        """
-
-        def get_labelled_date(labels):
+        def labelled_date(labels):
             for label in labels:
                 value = response.xpath(
-                    '//strong['
-                    'contains(translate(normalize-space(.), '
-                    '"ABCDEFGHIJKLMNOPQRSTUVWXYZ", '
-                    '"abcdefghijklmnopqrstuvwxyz"), $label)'
-                    ']/following-sibling::text()[1]',
+                    '//strong[contains(translate(normalize-space(.), '
+                    '"ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"), $label)]'
+                    '/following-sibling::text()[1]',
                     label=label.lower(),
                 ).get()
-
-                if not value:
-                    continue
-
-                value = value.strip()
-
-                for fmt in ("%b %d, %Y", "%B %d, %Y", "%Y-%m-%d"):
-                    try:
-                        return datetime.strptime(
-                            value, fmt
-                        ).date().isoformat()
-                    except ValueError:
-                        continue
-
+                if value:
+                    for fmt in ("%b %d, %Y", "%B %d, %Y", "%Y-%m-%d"):
+                        try:
+                            return datetime.strptime(value.strip(), fmt).date().isoformat()
+                        except ValueError:
+                            pass
             return None
 
         return {
-            "published_at": get_labelled_date(
-                ["Posted:", "Published:"]
-            ),
-            "updated_at": get_labelled_date(
-                ["Updated:", "Revised:"]
-            ),
-            "reaffirmed_at": get_labelled_date(
-                ["Reaffirmed:"]
-            ),
-        }
-    
-    @staticmethod
-    def normalize_url(url):
-        """
-        Normalize URLs while preserving meaningful query parameters.
-        Remove fragments and common tracking parameters.
-        """
-        parts = urlsplit(url)
-
-        tracking_params = {
-            "fbclid",
-            "gclid",
-            "msclkid",
+            "published_at": labelled_date(["Posted:", "Published:"]),
+            "updated_at": labelled_date(["Updated:", "Revised:"]),
+            "reaffirmed_at": labelled_date(["Reaffirmed:"]),
         }
 
-        query_params = [
-            (key, value)
-            for key, value in parse_qsl(
-                parts.query, keep_blank_values=True
-            )
-            if not key.lower().startswith("utm_")
-            and key.lower() not in tracking_params
-        ]
-
-        query = urlencode(sorted(query_params))
-
-        return urlunsplit((
-            parts.scheme.lower(),
-            parts.netloc.lower(),
-            parts.path.rstrip("/") or "/",
-            query,
-            "",
-        ))
-
-
     @staticmethod
-    def is_allowed_url(url, source):
-        """
-        Restrict discovery to the registry's host and path.
-        """
-        parts = urlsplit(url)
-
-        if parts.scheme != "https":
-            return False
-
-        allowed_domains = [
-            domain.strip().lower()
-            for domain in source["allowed_domains"].split(";")
-            if domain.strip()
-        ]
-
-        allowed_paths = [
-            path.strip()
-            for path in source["allowed_paths"].split(";")
-            if path.strip()
-        ]
-
-        if parts.hostname not in allowed_domains:
-            return False
-
-        return any(
-            parts.path == path.rstrip("/")
-            or parts.path.startswith(path.rstrip("/") + "/")
-            for path in allowed_paths
+    def extract_document_content(response, doc_id, title):
+        wrapper = response.css(".statement-wrapper")
+        if not wrapper:
+            return [], [], []
+        root = html.fromstring(wrapper[0].get())
+        for element in root.xpath(BOILERPLATE):
+            element.drop_tree()
+        # The shared normalizer already preserves image URLs, linked PDF URLs,
+        # section IDs and text-description placeholders for later enrichment.
+        return extract_content(
+            root, doc_id, title, response.urljoin,
+            skip_heading=lambda heading: bool(SKIP_HEADING.search(heading)),
         )
 
-    
-    @staticmethod
-    def classify_document(url):
-        """
-        Identify CPS document types from their URL paths.
-        Returns None for navigation and listing pages.
-        """
-        path = urlsplit(url).path
-
-        if path.startswith("/en/documents/position/"):
-            return "position_statement"
-
-        if path.startswith("/en/documents/practice-point/"):
-            return "practice_point"
-
-        return None
-    
-    @staticmethod
-    def classify_category(url, source_id):
-        """
-        Identify CPS category and listing pages.
-        """
-        path = urlsplit(url).path.rstrip("/")
-
-        if source_id == "CPS_DOCUMENTS":
-            if path.startswith("/en/documents/authors-auteurs/"):
-                return "authoring_group"
-
-            if path.startswith("/en/documents/statements-by-topic"):
-                return "topic_listing"
-
-        elif source_id == "CPS_TOOLS":
-            if path.startswith("/en/tools-outils/"):
-                return "clinical_tool_category"
-
-        return None
-    
-    def discover_links(self, response, source):
-        """
-        Extract candidate links from a listing page.
-        """
-        for link in response.css("a[href]"):
-            href = link.attrib.get("href", "")
-            url = self.normalize_url(response.urljoin(href))
-
-            if not self.is_allowed_url(url, source):
-                continue
-
-            title = " ".join(link.css("::text").getall()).strip()
-
-            yield {
-                "url": url,
-                "title": title,
-            }
-
-    
-    def emit_document(self, link, source):
-        """
-        Create one discovery record per source/document pair.
-        """
-        url = link["url"]
-        key = (source["source_id"], url)
-
-        if key in self.seen_discoveries:
-            return None
-
-        self.seen_discoveries.add(key)
-
-        return {
-            "record_type": "discovery",
-            "source_id": source["source_id"],
-            "publisher": source["publisher"],
-            "title": link["title"],
-            "source_url": url,
-            "document_type": self.classify_document(url),
-            "permission_status": source["permission_status"],
-        }
-
-    
-    def handle_document(self, link, source):
-        """
-        Record discovery and schedule metadata extraction
-        only once per document.
-        """
-        url = link["url"]
-
-        if not self.is_allowed_url(url, source):
-            return
-
-        document_type = self.classify_document(url)
-
-        if document_type is None:
-            return
-
-        discovery = self.emit_document(link, source)
-
-        if discovery:
-            yield discovery
-
-        # Link-only permission does not authorize
-        # fetching individual document pages.
-        if source["permission_status"] == "link_only":
-            return
-
-        if url in self.seen_documents:
-            return
-
-        self.seen_documents.add(url)
-
-        yield scrapy.Request(
-            url=url,
-            callback=self.parse_document,
-            cb_kwargs={"source": source},
-        )
-    
-    
     def parse_document(self, response, source):
-        """
-        Extract metadata and structured full-text content
-        from an individual CPS document.
-        """
         if not self.is_allowed_url(response.url, source):
-            self.logger.warning(
-                "Skipping document outside allowed paths: %s",
-                response.url,
-            )
+            self.logger.warning("Document redirected outside allowed paths: %s", response.url)
             return
-
         if source["permission_status"] != "approved_full_text":
             return
-        
+
         title = (
             response.css("h1").xpath("normalize-space(.)").get()
             or response.css("title").xpath("normalize-space(.)").get()
             or ""
         ).strip()
-
-        canonical_url = response.css(
-            'link[rel="canonical"]::attr(href)'
-        ).get()
-
-        if canonical_url:
-            canonical_url = response.urljoin(canonical_url)
-        else:
-            canonical_url = response.url
-
-        canonical_url = self.normalize_url(canonical_url)
-
+        canonical_url = self.normalize_url(response.urljoin(
+            response.css('link[rel="canonical"]::attr(href)').get() or response.url
+        ))
         doc_id = make_doc_id(source["source_id"], canonical_url)
-        sections, images, references = self.extract_document_content(
-            response, doc_id, title
-        )
-
+        sections, images, references = self.extract_document_content(response, doc_id, title)
         yield build_document(
             doc_id=doc_id,
             source=source,
@@ -403,89 +196,35 @@ class CpsSpider(scrapy.Spider):
         )
 
     def parse_documents(self, response, source):
-        """
-        Discover CPS documents and follow category pages.
-        """
-        for link in self.discover_links(response, source):
-            url = link["url"]
-
-            document_type = self.classify_document(url)
-
-            if document_type:
-                yield from self.handle_document(link, source)
-                continue
-
-            category_type = self.classify_category(
-                url, source["source_id"]
-            )
-
-            if category_type:
-                self.logger.info(
-                    "Discovered %s: %s",
-                    category_type,
-                    url,
-                )
-
-                yield scrapy.Request(
-                    url=url,
-                    callback=self.parse_documents,
-                    cb_kwargs={"source": source},
-                )
-
-    
-    def parse_current(self, response, source):
-        """
-        Discover documents and pagination from the
-        date-ordered CPS listing.
-        """
-        for link in self.discover_links(response, source):
-            url = link["url"]
-            path = urlsplit(url).path
-
-            # Follow pagination pages
-            if path.startswith(
-                "/en/documents/statements-by-date/P"
+        for url in self.discover_links(response, source):
+            request = self.request_document(url, source)
+            if request is not None:
+                yield request
+            elif (
+                urlsplit(url).path.startswith("/en/documents/authors-auteurs/")
+                or urlsplit(url).path.startswith("/en/documents/statements-by-topic")
             ):
                 yield scrapy.Request(
-                    url=url,
-                    callback=self.parse_current,
-                    cb_kwargs={"source": source},
+                    url, callback=self.parse_documents, cb_kwargs={"source": source}
                 )
-                continue
 
-            document_type = self.classify_document(url)
+    def parse_current(self, response, source):
+        for url in self.discover_links(response, source):
+            if urlsplit(url).path.startswith("/en/documents/statements-by-date/P"):
+                yield scrapy.Request(
+                    url, callback=self.parse_current, cb_kwargs={"source": source}
+                )
+            else:
+                request = self.request_document(url, source)
+                if request is not None:
+                    yield request
 
-            if document_type:
-                yield from self.handle_document(link, source)
-
-    
     def parse_tools(self, response, source):
-        """
-        Discover CPS clinical tool category pages.
-
-        Resource-level classification will be added later.
-        """
-        for link in self.discover_links(response, source):
-            url = link["url"]
-
-            if url == self.normalize_url(source["base_url"]):
-                continue
-
-            category_type = self.classify_category(
-                url, source["source_id"]
-            )
-
-            if category_type:
-                self.logger.info(
-                    "Discovered clinical tools page: %s",
-                    url,
-                )
-
-                yield {
-                    "source_id": source["source_id"],
-                    "publisher": source["publisher"],
-                    "title": link["title"],
-                    "source_url": url,
-                    "record_type": "category_candidate",
-                    "permission_status": source["permission_status"],
-                }
+        # Clinical-tool URLs need their own extraction/classification logic.
+        # Log them for development, but do not contaminate the document JSONL.
+        for url in self.discover_links(response, source):
+            if (
+                url != self.normalize_url(source["base_url"])
+                and urlsplit(url).path.startswith("/en/tools-outils/")
+            ):
+                self.logger.debug("CPS tool candidate: %s", url)
