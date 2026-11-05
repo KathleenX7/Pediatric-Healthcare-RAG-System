@@ -16,7 +16,7 @@ Example for ~5 documents:
 ```bash
 cd WebCrawler
 scrapy crawl health_canada -a only=/en/health-canada/ -O data/extracted/hc_5.jsonl -s CLOSESPIDER_ITEMCOUNT=5
-scrapy crawl health_canada -a only=/en/public-health/ -O data/extracted/phac_5.jsonl -s CLOSESPIDER_ITEMCOUNT=5
+scrapy crawl cps -O data/extracted/cps_5.jsonl -s CLOSESPIDER_ITEMCOUNT=5
 ```
 
 If you care about the number of documents extracted: 
