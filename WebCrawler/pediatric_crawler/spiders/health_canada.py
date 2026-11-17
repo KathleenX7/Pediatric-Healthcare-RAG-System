@@ -4,12 +4,16 @@ from urllib.parse import urlparse
 
 from lxml import html
 from scrapy.spiders import SitemapSpider
+import scrapy
 
+from pediatric_crawler.pdf import extract_pdf_document
 from pediatric_crawler.normalize import (
     build_document,
     extract_content,
     make_doc_id,
     page_language,
+    is_pdf_url,
+    normalize_pdf_url,
 )
 from pediatric_crawler.source_registry import load_sources
 
@@ -32,8 +36,20 @@ PEDIATRIC_TERMS = re.compile(
 # Additional filtering options: 
 # Keep any articles under these links 
 INCLUDE_WHOLE = ()
-# Sections skipped even if they match
-EXCLUDE = ()
+# Sections skipped even if they match (relative to each source's allowed path):
+# news, corporate reports, funding calls, consultations and video descriptions
+EXCLUDE = (
+    "news/",
+    "corporate/",
+    "programs/",
+    "campaigns/",
+    "services/video/",
+    "services/funding-opportunities/",
+)
+# Keep pages titled "ARCHIVED - ...". canada.ca keeps them for reference only, so
+# they may be out of date. Archived status is only in the page title, so these
+# pages are still downloaded, just not saved.
+INCLUDE_ARCHIVED = True
 
 # canada.ca template parts inside <main> that aren't page content
 BOILERPLATE = (
@@ -71,6 +87,7 @@ class HealthCanadaSpider(SitemapSpider):
         """only: optional path prefix for test runs, e.g. -a only=/en/health-canada/services/safe-sleep/"""
         super().__init__(*args, **kwargs)
         self.only = only
+        self.seen_pdfs = set()
         # allowed_paths (e.g. "/en/health-canada/") -> registry row
         self.sources = {
             row["allowed_paths"]: row
@@ -103,7 +120,7 @@ class HealthCanadaSpider(SitemapSpider):
             yield entry
 
     @staticmethod
-    def extract_document_content(response, doc_id, title):
+    def extract_document_content(response, doc_id, title, pdf_links=None, pdf_source_id=None):
         """
         Convert canada.ca's <main> to the shared format.
         Returns (sections, images, references, date printed on the page).
@@ -130,6 +147,8 @@ class HealthCanadaSpider(SitemapSpider):
             title,
             response.urljoin,
             skip_heading=lambda heading: heading.lower() in SKIP_HEADINGS,
+            pdf_links=pdf_links,
+            pdf_source_id=pdf_source_id,
         )
         return sections, images, references, published_at_on_page
 
@@ -164,13 +183,16 @@ class HealthCanadaSpider(SitemapSpider):
             or response.css("title").xpath("normalize-space(.)").get()
             or ""
         ).strip()
+        if not INCLUDE_ARCHIVED and title.upper().startswith("ARCHIVED"):
+            return
         canonical_url = response.urljoin(
             response.css('link[rel="canonical"]::attr(href)').get() or response.url
         )
 
         doc_id = make_doc_id(source["source_id"], canonical_url)
+        pdf_links = []
         sections, images, references, published_at_on_page = self.extract_document_content(
-            response, doc_id, title
+            response, doc_id, title, pdf_links=pdf_links, pdf_source_id=source["source_id"]
         )
 
         yield build_document(
@@ -188,3 +210,35 @@ class HealthCanadaSpider(SitemapSpider):
             images=images,
             references=references,
         )
+        for pdf_link in pdf_links:
+            url = normalize_pdf_url(pdf_link["url"])
+
+            if not is_pdf_url(url) or url in self.seen_pdfs:
+                continue
+
+            self.seen_pdfs.add(url)
+
+            yield scrapy.Request(
+                url,
+                callback=self.parse_pdf,
+                cb_kwargs={
+                    "source": source,
+                    "canonical_pdf_url": url,
+                    "title_hint": pdf_link["title"],
+                },
+                meta={"allow_offsite": True},
+            )
+
+    def parse_pdf(self, response, source, canonical_pdf_url, title_hint):
+        document = extract_pdf_document(
+            response.body,
+            canonical_pdf_url,
+            source,
+            requested_url=response.url,
+            title_hint=title_hint,
+        )
+
+        if document:
+            yield document
+        else:
+            self.logger.warning("PDF extraction failed: %s", response.url)

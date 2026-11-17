@@ -40,7 +40,7 @@ def test_uses_shared_top_level_format(parsed_document):
     assert parsed_document["doc_id"].startswith("hc_pediatric:acetaminophen-and-children:")
     assert parsed_document["canonical_url"] == URL
     assert parsed_document["language"] == "en"
-    assert parsed_document["images"] == []
+    assert "images" not in parsed_document
     for legacy in ("source_url", "figures", "figure_count", "section_count"):
         assert legacy not in parsed_document
 
@@ -76,3 +76,22 @@ def test_list_keeps_lead_in_and_nesting(parsed_document):
 
     assert block["lead_in"] == "You should never give your child:"
     assert "at the same time, such as:\n  - a pain reliever" in block["text"]
+
+
+@pytest.mark.parametrize("include_archived, expected", [(True, 1), (False, 0)])
+def test_include_archived_controls_archived_pages(monkeypatch, include_archived, expected):
+    from scrapy.http import HtmlResponse, Request
+
+    from pediatric_crawler.spiders import health_canada
+
+    monkeypatch.setattr(health_canada, "INCLUDE_ARCHIVED", include_archived)
+    body = (
+        "<html lang='en'><body><main><h1>ARCHIVED - Child Maltreatment</h1>"
+        "<p>Old report.</p></main></body></html>"
+    )
+    response = HtmlResponse(
+        url=URL, request=Request(URL), body=body.encode(), encoding="utf-8",
+        headers={"Content-Type": "text/html; charset=utf-8"},
+    )
+
+    assert len(list(HealthCanadaSpider().parse(response))) == expected

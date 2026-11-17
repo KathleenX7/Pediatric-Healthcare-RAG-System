@@ -9,3 +9,5 @@ urllib3==2.8.0
 Scrapy==2.19.0
 PyMuPDF==2.0
 pytest==9.2.0
+pillow==13.0.0
+pytesseract==0.3.13

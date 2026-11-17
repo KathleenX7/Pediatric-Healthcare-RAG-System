@@ -2,7 +2,16 @@ from urllib.parse import urljoin
 
 from lxml import html
 
-from pediatric_crawler.normalize import clean_text, extract_content, make_doc_id
+import pymupdf
+
+from pediatric_crawler.normalize import (
+    _pdf_plain_text,
+    _pdf_tables,
+    clean_pdf_text,
+    clean_text,
+    extract_content,
+    make_doc_id,
+)
 
 BASE = "https://example.org/en/page.html"
 
@@ -99,8 +108,11 @@ def test_image_between_lead_in_and_list_does_not_separate_them():
         '<p>Check for:</p><div><img src="/a.jpg" alt="A"></div><ul><li>one</li></ul>'
     )
 
-    assert sections[0]["blocks"][0]["lead_in"] == "Check for:"
-    assert images[0]["image_url"] == "https://example.org/a.jpg"
+    blocks = sections[0]["blocks"]
+    assert [b["type"] for b in blocks] == ["image", "list"]
+    assert blocks[0]["image_url"] == "https://example.org/a.jpg"
+    assert blocks[1]["lead_in"] == "Check for:"
+    assert images == [blocks[0]]
 
 
 def test_nested_and_numbered_lists():
@@ -142,38 +154,50 @@ def test_callout_keeps_heading_and_list_in_one_block():
     ]
 
 
-def test_images_go_to_separate_store_with_section_and_description():
+def test_images_are_blocks_in_page_order_with_description():
     sections, images, _ = extract(
-        '<h2>A</h2><figure><figcaption>Figure 1.</figcaption>'
+        '<h2>A</h2><p>Before</p><figure><figcaption>Figure 1.</figcaption>'
         '<img src="/f.jpg" alt="Figure 1. Text version below.">'
         "<details><summary>Figure 1 - Text description</summary><p>A crib.</p></details>"
-        '</figure><a href="/big.pdf"><img src="/g.jpg" alt=" A cradle "></a>'
+        '</figure><p>Between</p><a href="/big.pdf"><img src="/g.jpg" alt=" A cradle "></a>'
         '<img src="/f.jpg" alt="Duplicate"><img src="data:image/png;base64,AA==">'
+        "<h2>B</h2><p>After</p>"
     )
 
-    assert sections[0]["blocks"] == []
-    assert images == [
+    assert sections[0]["blocks"] == [
+        {"type": "paragraph", "text": "Before"},
         {
+            "type": "image",
             "image_id": "doc:img0",
-            "section_id": "s0",
             "image_url": "https://example.org/f.jpg",
             "linked_url": None,
             "alt_text": None,
             "caption": "Figure 1.",
             "text_description": "A crib.",
             "text_description_source": "publisher",
+            "img_text": None,
         },
+        {"type": "paragraph", "text": "Between"},
         {
+            "type": "image",
             "image_id": "doc:img1",
-            "section_id": "s0",
             "image_url": "https://example.org/g.jpg",
             "linked_url": "https://example.org/big.pdf",
             "alt_text": "A cradle",
             "caption": None,
             "text_description": None,
             "text_description_source": None,
+            "img_text": None,
         },
     ]
+    assert sections[1]["blocks"] == [{"type": "paragraph", "text": "After"}]
+    assert images == [sections[0]["blocks"][1], sections[0]["blocks"][3]]
+
+
+def test_image_inside_paragraph_goes_after_it():
+    sections, _, _ = extract('<p>Text <img src="/a.jpg"> more</p><p>Next</p>')
+
+    assert [b["type"] for b in sections[0]["blocks"]] == ["paragraph", "image", "paragraph"]
 
 
 def test_description_right_after_figure_attaches_to_it():
@@ -183,7 +207,7 @@ def test_description_right_after_figure_attaches_to_it():
     )
 
     assert images[0]["text_description"] == "A chart."
-    assert sections[0]["blocks"] == []
+    assert [b["type"] for b in sections[0]["blocks"]] == ["image"]
 
 
 def test_download_notices_are_removed():
@@ -193,4 +217,63 @@ def test_download_notices_are_removed():
     )
 
     assert images[0]["caption"] is None
-    assert [b["text"] for b in sections[0]["blocks"]] == ["Body"]
+    assert [b.get("text") for b in sections[0]["blocks"]] == [None, "Body"]
+
+
+def _pdf_with_tables(*pages):
+    """A PDF with one ruled table per page; each page is a list of rows."""
+    doc = pymupdf.open()
+    width, height, left, top = 150, 30, 50, 50
+    for rows in pages:
+        page = doc.new_page()
+        columns, count = len(rows[0]), len(rows)
+        for r in range(count + 1):
+            page.draw_line((left, top + r * height), (left + columns * width, top + r * height))
+        for c in range(columns + 1):
+            page.draw_line((left + c * width, top), (left + c * width, top + count * height))
+        for r, row in enumerate(rows):
+            for c, text in enumerate(row):
+                page.insert_text((left + c * width + 5, top + r * height + 20), text, fontsize=10)
+    return doc
+
+
+def test_clean_pdf_text_repairs_ligatures_and_broken_glyphs():
+    assert clean_pdf_text("AnƟbioƟc  oŌen  superﬁcial ﬂuctuant") == (
+        "Antibiotic often superficial fluctuant"
+    )
+
+
+def test_pdf_tables_keep_spaces_and_repeat_header_on_continued_page():
+    doc = _pdf_with_tables(
+        [["Antibiotic", "Dose"], ["Amoxicillin", "50 mg/kg/day"]],
+        [["Penicillin", "a|b dose"], ["Vancomycin", "60 mg/kg/day"]],
+    )
+
+    assert _pdf_tables(doc) == (
+        "| Antibiotic | Dose |\n| --- | --- |\n| Amoxicillin | 50 mg/kg/day |\n\n"
+        "| Antibiotic | Dose |\n| --- | --- |\n| Penicillin | a\\|b dose |\n"
+        "| Vancomycin | 60 mg/kg/day |"
+    )
+
+
+def test_pdf_tables_keep_title_and_notes_around_them_in_order():
+    doc = _pdf_with_tables([["Antibiotic", "Dose"], ["Amoxicillin", "50 mg/kg/day"]])
+    page = doc[0]
+    page.insert_text((50, 30), "Table 1. Antimicrobials", fontsize=10)
+    page.insert_text((50, 150), "* Consult pharmacy.", fontsize=10)
+
+    assert _pdf_tables(doc) == (
+        "Table 1. Antimicrobials\n\n"
+        "| Antibiotic | Dose |\n| --- | --- |\n| Amoxicillin | 50 mg/kg/day |\n\n"
+        "* Consult pharmacy."
+    )
+
+
+def test_pdf_without_tables_falls_back_to_text_in_reading_order():
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 200), "Second step", fontsize=10)
+    page.insert_text((50, 100), "First step", fontsize=10)
+
+    assert _pdf_tables(doc) is None
+    assert _pdf_plain_text(doc) == "First step\nSecond step"

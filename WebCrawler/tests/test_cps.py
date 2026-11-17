@@ -40,7 +40,7 @@ def test_cps_excludes_page_furniture_and_back_matter(parsed_cps_document, docume
     assert "Acknowledgements" not in text
     assert "Potential Conflict of Interest" not in text
     assert "Disclaimer:" not in text
-    assert parsed_cps_document["images"] == []
+    assert "images" not in parsed_cps_document
 
 
 def test_cps_has_no_empty_introduction(parsed_cps_document):

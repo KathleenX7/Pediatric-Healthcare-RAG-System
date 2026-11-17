@@ -13,9 +13,9 @@
     "published_at_on_page": null,
     "updated_at": "2026-02-02",
     "reaffirmed_at": null,
-    "retrieved_at": "2026-11-05T19:52:42.952769+00:00",
+    "retrieved_at": "2026-11-05T20:19:43.050876+00:00",
     "permission_status": "approved_full_text",
-    "content_sha256": "0c30af8055d8c30b3edabb466477148f318b5d364ab722480df14b86a4dd136f",
+    "content_sha256": "cab18bff018d37c7a9b89a96dcc40a6f85b46a964248090347ba838261971f53",
     "extraction_method": "lxml",
     "extraction_success": true,
     "schema_version": "1.0",
@@ -40,7 +40,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "tn?\n"
+            "text": null
           },
           {
             "type": "paragraph",
@@ -382,9 +382,9 @@
     "published_at_on_page": null,
     "updated_at": "2026-02-02",
     "reaffirmed_at": null,
-    "retrieved_at": "2026-11-05T19:53:03.188842+00:00",
+    "retrieved_at": "2026-11-05T20:20:02.314660+00:00",
     "permission_status": "approved_full_text",
-    "content_sha256": "df3e51b3423912ed44b97b62215846c96168f003627145355602940212eb3869",
+    "content_sha256": "afaf804931da8b5623ad446b85f8e968122a7951c48df2f67529b872f4e68903",
     "extraction_method": "lxml",
     "extraction_success": true,
     "schema_version": "1.0",
@@ -436,7 +436,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           },
           {
             "type": "paragraph",
@@ -525,7 +525,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "hae PSS ek\n~ : Le i\n> _ ) YAl/ | _ —\n"
+            "text": null
           },
           {
             "type": "paragraph",
@@ -614,7 +614,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           },
           {
             "type": "paragraph",
@@ -707,7 +707,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "i\n. gy\na (\nee\nWie =\n"
+            "text": null
           },
           {
             "type": "paragraph",
@@ -760,7 +760,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "= oe PA a >\nouw @\n, :\ntig : is = ed\nComparison of Fisher-Price Little People\nfigures manufactured prior to 1991 (top)\nand after 1991 (bottom).\n"
+            "text": "Comparison of Fisher-Price Little People figures manufactured prior to 1991 (top) and after 1991 (bottom)."
           },
           {
             "type": "paragraph",
@@ -809,7 +809,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "Ss ail\n% .\n"
+            "text": null
           },
           {
             "type": "paragraph",
@@ -874,7 +874,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "; 4\neo hs ‘s oe °°\n© , 4 >\n99 , . Va f 2°\nrf . % 4 . 7 . of 4\n| >. “t, ca ee, -\nzZ Naar :\n: % 3 & , > a\na >\nee\n~~:\nv5 @\n"
+            "text": null
           },
           {
             "type": "image",
@@ -885,7 +885,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "> a\nstn eh ae Oe\nas. OO ee\nOe a. © ae\nSots Seem\n"
+            "text": null
           },
           {
             "type": "paragraph",
@@ -932,7 +932,7 @@
     "published_at_on_page": null,
     "updated_at": "2024-07-08",
     "reaffirmed_at": null,
-    "retrieved_at": "2026-11-05T19:53:05.223582+00:00",
+    "retrieved_at": "2026-11-05T20:20:04.369468+00:00",
     "permission_status": "approved_full_text",
     "content_sha256": "6d3102fab794dedb67f31293c952398c705d18726f7eea1e708dac8d68469054",
     "extraction_method": "lxml",
@@ -1141,7 +1141,7 @@
     "published_at_on_page": null,
     "updated_at": "2026-10-09",
     "reaffirmed_at": null,
-    "retrieved_at": "2026-11-05T19:53:07.248312+00:00",
+    "retrieved_at": "2026-11-05T20:20:07.329899+00:00",
     "permission_status": "approved_full_text",
     "content_sha256": "dd2974a8d8584a99e6b5dde216bf7c739f39020687e1b7d79204e592f4548435",
     "extraction_method": "lxml",
@@ -1476,9 +1476,9 @@
     "published_at_on_page": null,
     "updated_at": "2005-08-09",
     "reaffirmed_at": null,
-    "retrieved_at": "2026-11-05T19:54:08.626276+00:00",
+    "retrieved_at": "2026-11-05T20:21:15.771102+00:00",
     "permission_status": "approved_full_text",
-    "content_sha256": "65dd243c6b88c9790fe394835a399e82f90727b9b30b18f0c795db20873cba40",
+    "content_sha256": "57208c781487d035e098f5e335afa3762bbc5b838a6a8c5dea9239d8bad48ed4",
     "extraction_method": "lxml",
     "extraction_success": true,
     "schema_version": "1.0",
@@ -2291,7 +2291,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "Data\nP analysis and\ninterpretation\nData ‘,\ncollection’ ¥..\nacquisition yy\n[communication\nof Information\nfor action\n"
+            "text": "Data analysis and interpretation {Communication of Information for action"
           },
           {
             "type": "paragraph",
@@ -2421,7 +2421,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "Seen Gives\nAf wipgem \\\\— —\\\ni nef c ae\n"
+            "text": null
           }
         ]
       },
@@ -2595,7 +2595,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           }
         ]
       },
@@ -2679,7 +2679,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           },
           {
             "type": "paragraph",
@@ -2717,7 +2717,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           }
         ]
       },
@@ -3191,7 +3191,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           },
           {
             "type": "paragraph",
@@ -3396,7 +3396,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "Physica inury\nHiINo physical injury\n82%\n“Other heath\n\\ problems”\n\\\n\n‘\n\nBruises/euts/ 4\nBums and scals/broken\n\n‘bones/head trauma “7\n"
+            "text": null
           }
         ]
       },
@@ -3445,7 +3445,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           },
           {
             "type": "paragraph",
@@ -3546,7 +3546,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "wv\n28%\n&\n2\n5 5 Shs\n10\n5 ay,\nah\n° Overall Emotional Physical Sexual\nabuse abuse abuse\nType of abuse\n"
+            "text": "Percentage Overall Emotional Sexual abuse use abuse ‘Type of abuse"
           }
         ]
       },
@@ -3599,7 +3599,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           }
         ]
       },
@@ -3757,7 +3757,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "esearch pes\nClinical soc work So rs\n‘an eat). Re ~\nesearch and Knowledge\nvn an surveillance transtation “\ninformation Law enocenen\nsees “istos\neterna of\nea auction\nEvidence-based Aeration\ncoe ‘action\nsence NedaPutc\n‘Actions Practice » Publie policy » Further research » Funding and support » Child and\n"
+            "text": "‘Surveillance Research ‘incl work ‘and Practice » Public research » Funding and support and family services"
           }
         ]
       },
@@ -4383,7 +4383,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           }
         ]
       },
@@ -4470,7 +4470,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "(9% 2\nSS fo\n"
+            "text": null
           }
         ]
       },
@@ -4704,7 +4704,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": ""
+            "text": null
           }
         ]
       },
@@ -4977,9 +4977,9 @@
     "published_at_on_page": null,
     "updated_at": "2024-08-27",
     "reaffirmed_at": null,
-    "retrieved_at": "2026-11-05T19:54:12.910960+00:00",
+    "retrieved_at": "2026-11-05T20:21:19.094606+00:00",
     "permission_status": "approved_full_text",
-    "content_sha256": "a81846b808dd8127976ba4d6826d209d0c7c63b7be46c60df08d859e18655c3e",
+    "content_sha256": "faed77a55b42946fdf9984005d42df1a612ccd49a7f79f8850689549b69bd667",
     "extraction_method": "lxml",
     "extraction_success": true,
     "schema_version": "1.0",
@@ -5021,7 +5021,7 @@
             "caption": null,
             "text_description": null,
             "text_description_source": null,
-            "text": "— x i , alt\n"
+            "text": null
           },
           {
             "type": "list",

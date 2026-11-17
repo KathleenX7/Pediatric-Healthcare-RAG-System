@@ -10,7 +10,10 @@ from pediatric_crawler.normalize import (
     extract_content,
     make_doc_id,
     page_language,
+    normalize_pdf_url,
+    is_pdf_url,
 )
+from pediatric_crawler.pdf import extract_pdf_document
 from pediatric_crawler.source_registry import load_sources
 
 # Remove page furniture before extracting sections, images, and references
@@ -35,7 +38,7 @@ class CpsSpider(scrapy.Spider):
     CALLBACKS = {
         "CPS_DOCUMENTS": "parse_documents",
         "CPS_CURRENT": "parse_current",
-        "CPS_TOOLS": "parse_tools", # needs individual tool extraction
+        "CPS_TOOLS": "parse_tools",
     }
 
     def __init__(self, *args, **kwargs):
@@ -45,6 +48,7 @@ class CpsSpider(scrapy.Spider):
             publisher="Canadian Paediatric Society"
         )
         self.seen_documents = set()
+        self.seen_pdfs = set()
 
     async def start(self):
         for source in self.sources:
@@ -193,38 +197,96 @@ class CpsSpider(scrapy.Spider):
         }
 
     @staticmethod
-    def extract_document_content(response, doc_id, title):
+    def extract_page_content(response, doc_id, title, page_type, pdf_links=None, pdf_source_id=None):
+        # Prefer the statement wrapper for clinical documents.
         wrapper = response.css(".statement-wrapper")
-        if not wrapper:
-            return [], [], []
-        root = html.fromstring(wrapper[0].get())
-        for element in root.xpath(BOILERPLATE):
-            element.drop_tree()
-        # The shared normalizer already preserves image URLs, linked PDF URLs,
-        # section IDs and text-description placeholders for later enrichment.
-        return extract_content(
-            root, doc_id, title, response.urljoin,
-            skip_heading=lambda heading: bool(SKIP_HEADING.search(heading)),
-        )
 
-    @staticmethod
-    def extract_tool_content(response, doc_id, title):
-        wrapper = response.css(".main-body")
+        if not wrapper:
+            wrapper = response.css(".main-body")
 
         if not wrapper:
             return [], [], []
 
         root = html.fromstring(wrapper[0].get())
+        skip_heading = lambda heading: False
 
-        for element in root.xpath(".//script | .//style | .//h1"):
-            element.drop_tree()
+        if page_type == "document":
+            for element in root.xpath(BOILERPLATE):
+                element.drop_tree()
+
+            skip_heading = lambda heading: bool(
+                SKIP_HEADING.search(heading)
+            )
+
+        elif page_type == "tool":
+            for element in root.xpath(
+                ".//script | .//style | .//h1"
+                " | .//nav"
+                " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' breadcrumbs ')]"
+                " | .//*[contains(concat(' ', normalize-space(@class), ' '), ' breadcrumb ')]"
+            ):
+                element.drop_tree()
+            # Remove interactive filter controls, but preserve screening tool cards.
+            for element in root.cssselect(
+                "[data-jplist-control], "
+                "input, select, button, "
+                "legend"
+            ):
+                element.drop_tree()
+            if "/mental-health-screening-tools" in response.url:
+                for label in root.cssselect("label"):
+                    if label.cssselect(".tool_description"):
+                        for description in label.cssselect(".tool_description"):
+                            label.addprevious(description)
+                    label.drop_tree()
+            for heading in root.cssselect(".tool-container > .tool-heading"):
+                heading.tag = "h3"
+
+                link = heading.cssselect("a[href]")
+                if not link:
+                    continue
+
+                link = link[0]
+                url = response.urljoin(link.get("href"))
+                full_name = link.cssselect("abbr[title]")
+
+                name = (
+                    full_name[0].get("title", "").strip()
+                    if full_name
+                    else heading.text_content().strip()
+                )
+
+                resource = html.Element("p")
+                resource_link = html.Element("a", href=url)
+                resource_link.text = f"Tool: {name}"
+                resource.append(resource_link)
+
+                heading.addnext(resource)
+        else:
+            raise ValueError(f"Unknown page type: {page_type}")
 
         return extract_content(
             root,
             doc_id,
             title,
             response.urljoin,
+            skip_heading=skip_heading,
+            pdf_links=pdf_links,
+            pdf_source_id=pdf_source_id,
         )
+
+    @staticmethod
+    def is_error_page(response):
+        title = (
+            response.css("h1").xpath("normalize-space(.)").get()
+            or ""
+        ).strip().lower()
+
+        return response.status != 200 or title in {
+            "page not found",
+            "404",
+            "404 not found",
+        }
 
     def parse_document(self, response, source):
         if not self.is_allowed_url(response.url, source):
@@ -232,7 +294,11 @@ class CpsSpider(scrapy.Spider):
             return
         if source["permission_status"] != "approved_full_text":
             return
-
+        if self.is_error_page(response):
+            self.logger.warning(
+                "Skipping error page: %s", response.url
+            )
+            return
         title = (
             response.css("h1").xpath("normalize-space(.)").get()
             or response.css("title").xpath("normalize-space(.)").get()
@@ -242,7 +308,14 @@ class CpsSpider(scrapy.Spider):
             response.css('link[rel="canonical"]::attr(href)').get() or response.url
         ))
         doc_id = make_doc_id(source["source_id"], canonical_url)
-        sections, images, references = self.extract_document_content(response, doc_id, title)
+        pdf_links = []
+        sections, images, references = self.extract_page_content(response, doc_id, title, page_type="document", pdf_links=pdf_links, pdf_source_id=source["source_id"])
+        if not sections or not any(section["blocks"] for section in sections):
+            self.logger.warning(
+                "Skipping document with no extracted content: %s",
+                response.url,
+            )
+            return
         yield build_document(
             doc_id=doc_id,
             source=source,
@@ -257,6 +330,7 @@ class CpsSpider(scrapy.Spider):
             images=images,
             references=references,
         )
+        yield from self.schedule_pdfs(pdf_links, source)
 
     def parse_documents(self, response, source):
         for url in self.discover_links(response, source):
@@ -286,6 +360,12 @@ class CpsSpider(scrapy.Spider):
         if source["permission_status"] != "approved_full_text":
             return
 
+        if self.is_error_page(response):
+            self.logger.warning(
+                "Skipping error page: %s", response.url
+            )
+            return
+
         title = (
             response.css("h1").xpath("normalize-space(.)").get()
             or response.css("title").xpath("normalize-space(.)").get()
@@ -296,11 +376,12 @@ class CpsSpider(scrapy.Spider):
             or response.url
         ))
         doc_id = make_doc_id(source["source_id"], canonical_url)
-        sections, images, references = self.extract_tool_content(
-            response, doc_id, title
+        pdf_links = []
+        sections, images, references = self.extract_page_content(
+            response, doc_id, title, page_type="tool", pdf_links=pdf_links, pdf_source_id=source["source_id"]
         )
 
-        if sections:
+        if sections and any(section["blocks"] for section in sections):
             yield build_document(
                 doc_id=doc_id,
                 source=source,
@@ -315,16 +396,11 @@ class CpsSpider(scrapy.Spider):
                 images=images,
                 references=references,
             )
+            yield from self.schedule_pdfs(pdf_links, source)
         else:
             self.logger.warning(
                 "No extractable content: %s", response.url
             )
-        self.logger.info(
-            "Tool page [depth=%d]: %s | %s",
-            depth,
-            title,
-            response.url,
-        )
         if depth >= 2:
             return
         for url in self.discover_tool_links(response):
@@ -345,4 +421,41 @@ class CpsSpider(scrapy.Spider):
                 url,
                 callback=self.parse_tool,
                 cb_kwargs={"source": source, "depth": 1},
+            )
+
+    def schedule_pdfs(self, pdf_links, source):
+        for pdf_link in pdf_links:
+            url = normalize_pdf_url(pdf_link["url"])
+            title = pdf_link["title"]
+            if not is_pdf_url(url) or url in self.seen_pdfs:
+                continue
+
+            self.seen_pdfs.add(url)
+
+            yield scrapy.Request(
+                url,
+                callback=self.parse_pdf,
+                cb_kwargs={
+                    "source": source,
+                    "canonical_pdf_url": url,
+                    "title_hint": title,
+                },
+                meta={"allow_offsite": True},
+            )
+
+
+    def parse_pdf(self, response, source, canonical_pdf_url, title_hint):
+        document = extract_pdf_document(
+            response.body,
+            canonical_pdf_url,
+            source,
+            requested_url=response.url,
+            title_hint=title_hint,
+        )
+
+        if document:
+            yield document
+        else:
+            self.logger.warning(
+                "PDF extraction failed: %s", response.url
             )
