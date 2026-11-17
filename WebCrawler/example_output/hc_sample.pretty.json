@@ -1,0 +1,492 @@
+[
+  {
+    "record_type": "document",
+    "doc_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce",
+    "source_id": "HC_PEDIATRIC",
+    "publisher": "Health Canada",
+    "title": "Cribs, cradles and bassinets",
+    "canonical_url": "https://www.canada.ca/en/health-canada/services/safe-sleep/cribs-cradles-bassinets.html",
+    "requested_url": "https://www.canada.ca/en/health-canada/services/safe-sleep/cribs-cradles-bassinets.html",
+    "document_type": "web_page",
+    "language": "en",
+    "published_at": "2011-11-15",
+    "published_at_on_page": "2024-11-20",
+    "updated_at": "2025-11-03",
+    "reaffirmed_at": null,
+    "retrieved_at": "2026-11-03T22:53:18.122236+00:00",
+    "permission_status": "approved_full_text",
+    "content_sha256": "eb99e0eb6567689273c2f20d4a37957631bbb567b089b67736a4498fe89af99b",
+    "extraction_method": "lxml",
+    "extraction_success": true,
+    "schema_version": "1.0",
+    "images": [
+      {
+        "image_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce:img0",
+        "section_id": "s0",
+        "image_url": "https://www.canada.ca/content/dam/hc-sc/images/services/safe-sleep/cribs-cradles-bassinets/cribs-cradles-bassinets.jpg",
+        "linked_url": null,
+        "alt_text": null,
+        "caption": null,
+        "text_description": null,
+        "text_description_source": null
+      },
+      {
+        "image_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce:img1",
+        "section_id": "s2",
+        "image_url": "https://www.canada.ca/content/dam/hc-sc/images/services/safe-sleep/cribs-cradles-bassinets/fig2-en.jpg",
+        "linked_url": null,
+        "alt_text": "A baby cradle",
+        "caption": null,
+        "text_description": null,
+        "text_description_source": null
+      },
+      {
+        "image_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce:img2",
+        "section_id": "s2",
+        "image_url": "https://www.canada.ca/content/dam/hc-sc/images/services/safe-sleep/cribs-cradles-bassinets/fig1-en.jpg",
+        "linked_url": null,
+        "alt_text": null,
+        "caption": "Figure 1.",
+        "text_description": "A line drawing shows a bare crib and its mattress. The image show the dimensions that consumers should measure before using or buying a crib. It points to sections of the crib. The top of a crib post shows that posts should not be more than 1.5 millimetres or 1-sixteenth of an inch above the top of the crib’s sides. The space between 2 slats should not exceed 6 centimetres or 2 and 3-eights inches. The mattress thickness should not be more than 15 centimetres or 6 inches. On the lower right side, the image zooms in on a corner of the crib where the mattress should be a maximum of 3 centimetres or 1 and 3-sixteenth inches away from the sides of the crib.",
+        "text_description_source": "publisher"
+      },
+      {
+        "image_id": "hc_pediatric:cribs-cradles-bassinets:fb08abce:img3",
+        "section_id": "s4",
+        "image_url": "https://www.canada.ca/content/dam/hc-sc/images/services/safe-sleep/cribs-cradles-bassinets/fig3-en.jpg",
+        "linked_url": null,
+        "alt_text": "A baby bassinet with a wooden base",
+        "caption": null,
+        "text_description": null,
+        "text_description_source": null
+      }
+    ],
+    "references": [],
+    "sections": [
+      {
+        "section_id": "s0",
+        "order": 0,
+        "level": 1,
+        "heading": "Introduction",
+        "heading_path": [
+          "Cribs, cradles and bassinets"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "Know what to look for when buying and setting up a crib, cradle or bassinet and how to use them safely."
+          }
+        ]
+      },
+      {
+        "section_id": "s1",
+        "order": 1,
+        "level": 2,
+        "heading": "About",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "About"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "Babies sleep a lot. The safest place for your baby to sleep, at naptime and overnight, is on their back in a crib, cradle or bassinet free from soft items."
+          },
+          {
+            "type": "paragraph",
+            "text": "It's important to keep these spaces safe for your baby to make every sleep a safe one."
+          }
+        ]
+      },
+      {
+        "section_id": "s2",
+        "order": 2,
+        "level": 2,
+        "heading": "Do a safety check before you buy or borrow",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "Do a safety check before you buy or borrow"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "list",
+            "lead_in": "All new and used cribs, cradles and bassinets sold in Canada must meet current safety regulations. This includes items:",
+            "text": "- sold:\n  - at garage sales\n  - at second-hand stores\n  - through personal sales\n  - through online second-hand retailers\n- borrowed\n- given away for free"
+          },
+          {
+            "type": "paragraph",
+            "text": "Refer to the Cribs, Cradles and Bassinet Regulations or ask the seller for more information.",
+            "links": [
+              {
+                "text": "Cribs, Cradles and Bassinet Regulations",
+                "url": "https://laws-lois.justice.gc.ca/eng/Regulations/SOR-2016-152/index.html"
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "lead_in": "When buying a crib, cradle or bassinet, check for:",
+            "text": "- the date of manufacture\n- a product label with the model name or number\n- clear instructions on how to assemble and use the product"
+          },
+          {
+            "type": "list",
+            "lead_in": "Get out your measuring tape and check that:",
+            "text": "- slats are spaced no more than 6 centimetres apart\n- corner posts are no higher than 1.5 millimetres above the top of the sides of the crib"
+          },
+          {
+            "type": "list",
+            "lead_in": "When shopping for a mattress that comes with the product or is sold separately, check that:",
+            "text": "- the mattress is firm\n  - some crib mattresses have a soft side and a firm side–make sure the firm side of the mattress is facing up.\n- the mattress is tight-fitting\n  - the gap between the sides of the crib, cradle or bassinet and the mattress is no bigger than 3 centimetres\n    - push the mattress up against 1 side of the crib and then measure the gap on the other side to make sure that it is 3 centimetres or less\n- the mattress is the right thickness\n  - for crib mattresses, not thicker than 15 centimetres\n  - for cradle and bassinet mattresses, not thicker than 3.8 centimetres"
+          },
+          {
+            "type": "paragraph",
+            "text": "Use the diagram to help measure the posts, mattress and spaces between the slats on your crib."
+          },
+          {
+            "type": "paragraph",
+            "text": "Before you check out, check on safety. Make sure the crib, cradle or bassinet you want to buy hasn't been recalled. Visit the recalls and safety alerts database.",
+            "links": [
+              {
+                "text": "the recalls and safety alerts database",
+                "url": "http://www.healthycanadians.gc.ca/recall-alert-rappel-avis/index-eng.php?cat=4"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section_id": "s3",
+        "order": 3,
+        "level": 2,
+        "heading": "Used products",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "Used products"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "If you're borrowing or buying a used crib, cradle or bassinet, make sure it comes with the manufacturer's instructions or that the instructions are available online. Instructions should include the model and, date of manufacturer to check for product recalls, and the assembly instructions and warnings to assemble it correctly."
+          },
+          {
+            "type": "paragraph",
+            "text": "Cribs made before September 1986 should not be used. They don't meet current safety regulations like slat spacing. Babies can get their head trapped between slats that are spaced too far apart."
+          },
+          {
+            "type": "paragraph",
+            "text": "As of December 29, 2016, it's illegal to sell, import, manufacture or advertise traditional drop-side cribs in Canada. Drop-side cribs are not safe and have been linked to injuries and deaths."
+          },
+          {
+            "type": "paragraph",
+            "text": "It may be tempting to use a crib that has been passed down from a friend or family member. Remember that older cribs carry risks. A baby can become trapped, strangled or suffocated."
+          },
+          {
+            "type": "list",
+            "lead_in": "If you buy a used crib, cradle or bassinet or it is more than 10 years old check for any missing, loose, worn, broken or damaged parts:",
+            "text": "- replace the mattress if it's worn out or soft:\n  - a soft mattress can suffocate your baby\n  - a worn-out mattress can have sharp springs and loose threads that can harm your baby\n- check that all wood and metal parts:\n  - have no loose nuts or bolts\n  - have no cracks or bent parts\n  - are free of splinters, sharp edges and points and other defects"
+          },
+          {
+            "type": "paragraph",
+            "text": "It's not safe to modify these products or to repair them without parts from the original manufacturer. Parts you find around the house or at a hardware store are not safe options. If you cannot get parts from the manufacturer for the crib, cradle or bassinet, then dispose of the product according to your municipality's guidelines to prevent injury and further use."
+          }
+        ]
+      },
+      {
+        "section_id": "s4",
+        "order": 4,
+        "level": 2,
+        "heading": "Setting up your crib, cradle or bassinet",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "Setting up your crib, cradle or bassinet"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "list",
+            "lead_in": "Follow the manufacturer's instructions when setting up your crib, cradle or bassinet. Place it away from items that may be unsafe, such as:",
+            "text": "- lamps\n- curtains\n- windows\n- blind cords\n- patio doors\n- wall hangings\n- other furniture\n- electrical plugs, extension cords and electrical cords\n  - such as those found on lamps or baby monitors"
+          },
+          {
+            "type": "paragraph",
+            "text": "To keep your baby safe, check that the product is sturdy and that any screws and bolts are tight."
+          },
+          {
+            "type": "list",
+            "lead_in": "When your baby can sit upright or push up on their hands and knees, it's important to:",
+            "text": "- remove mobiles and toy bars\n- move the crib mattress support to its lowest level"
+          },
+          {
+            "type": "list",
+            "lead_in": "Babies can suffocate in cribs, cradles and bassinets because of objects around them. You can reduce the risk by following these tips:",
+            "text": "- Use a fitted bottom sheet made specifically for a crib, cradle or bassinet mattress of the same size.\n  - Loose or baggy sheets can be unsafe.\n- Keep pillows, blankets, comforters, sleep positioners, stuffed toys or bumper pads out of the crib, cradle or bassinet. Bare is best.\n- Don't harness or tie your baby to their crib, cradle or bassinet or use a crib tent.\n  - If you're worried about your baby climbing or falling out, consider transitioning them to the next bed.\n- Don't put your baby to sleep with any type of cord nearby (for example, a necklace, scarf or pacifier cord). Remember that cords and kids don't mix.\n- Don't place a baby lounger or baby nest (also called a baby pod) inside a crib, cradle or bassinet.\n  - The soft, padded sides could suffocate your baby."
+          },
+          {
+            "type": "list",
+            "lead_in": "Learn about the risks associated with soft products and baby nests and loungers:",
+            "text": "- Setting up a safe nursery\n- Public advisory on safety risks of baby nests and loungers",
+            "links": [
+              {
+                "text": "Setting up a safe nursery",
+                "url": "https://www.canada.ca/en/public-health/services/safe-sleep/setting-up-nursery.html"
+              },
+              {
+                "text": "Public advisory on safety risks of baby nests and loungers",
+                "url": "https://recalls-rappels.canada.ca/en/alert-recall/health-canada-warns-canadians-safety-risks-linked-baby-nests-and-loungers"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section_id": "s5",
+        "order": 5,
+        "level": 2,
+        "heading": "Transitioning to the next bed",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "Transitioning to the next bed"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "Sleep safety changes as your baby changes. Cribs, cradles and bassinets are designed for children at certain stages of development. If you wish to buy only 1 product, choose a crib. A crib will accommodate a range of age and weight limits for longer than a bassinet or a cradle."
+          },
+          {
+            "type": "list",
+            "lead_in": "Follow the manufacturer's recommended age, weight and height limit for the product. To keep your baby safe as they grow and change, move them from:",
+            "text": "- a bassinet to a crib or cradle when they can roll over\n- a cradle to a crib when they can push up on their hands and knees\n- a crib to a junior bed when they can climb out on their own or are taller than 90 centimetres, whichever comes first"
+          }
+        ]
+      },
+      {
+        "section_id": "s6",
+        "order": 6,
+        "level": 2,
+        "heading": "Other products",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "Other products"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "Cribs, cradles and bassinets are the safest place for your baby to sleep. Other options that you can consider for your baby include baby boxes and playpen bassinet attachments that meet current Canadian safety regulations.",
+            "links": [
+              {
+                "text": "Canadian safety regulations",
+                "url": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2018-186/index.html"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section_id": "s7",
+        "order": 7,
+        "level": 3,
+        "heading": "Baby boxes",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "Other products",
+          "Baby boxes"
+        ],
+        "parent_section_id": "s6",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "A baby box is a box that is often filled with items to help care for your baby during the first months of life. Some baby boxes can also be used as a safe sleep space. They are a low-cost, accessible and portable option."
+          },
+          {
+            "type": "list",
+            "lead_in": "Before using a baby box as a sleep space for your baby, check with the provider that it complies with the Crib, Cradle and Bassinet Regulations. Also follow these guidelines:",
+            "text": "- remove all items from the box\n- follow all instructions for use\n- check the box regularly to make sure that leaks and spills have not caused the sides or bottom of the box to break down\n- place the box on a flat, non-elevated and stable surface\n- only move the box when your baby is not inside\n- leave the box uncovered while your baby is inside\n- follow safe sleep tips for every sleep",
+            "links": [
+              {
+                "text": "safe sleep tips",
+                "url": "https://www.canada.ca/en/health-canada/services/safe-sleep/safe-sleep-tips.html"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "section_id": "s8",
+        "order": 8,
+        "level": 3,
+        "heading": "Playpens",
+        "heading_path": [
+          "Cribs, cradles and bassinets",
+          "Other products",
+          "Playpens"
+        ],
+        "parent_section_id": "s6",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "Playpens are not recommended for sleep because they are not as durable and safe as cribs."
+          },
+          {
+            "type": "paragraph",
+            "text": "Bassinet attachments for playpens can be used for sleep until your baby can roll over or reaches the attachment's weight limit, whichever comes first. Make sure to assemble these attachments according to the manufacturer's instructions."
+          },
+          {
+            "type": "list",
+            "lead_in": "Learn more:",
+            "text": "- Playpen safety",
+            "links": [
+              {
+                "text": "Playpen safety",
+                "url": "https://www.canada.ca/en/health-canada/services/infant-care/playpens.html"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "record_type": "document",
+    "doc_id": "hc_pediatric:children-sleepwear:727c07cb",
+    "source_id": "HC_PEDIATRIC",
+    "publisher": "Health Canada",
+    "title": "Children's sleepwear safety",
+    "canonical_url": "https://www.canada.ca/en/health-canada/services/safe-sleep/children-sleepwear.html",
+    "requested_url": "https://www.canada.ca/en/health-canada/services/safe-sleep/children-sleepwear.html",
+    "document_type": "web_page",
+    "language": "en",
+    "published_at": "2011-01-19",
+    "published_at_on_page": null,
+    "updated_at": "2025-11-03",
+    "reaffirmed_at": null,
+    "retrieved_at": "2026-11-03T22:53:22.600827+00:00",
+    "permission_status": "approved_full_text",
+    "content_sha256": "44e59bc2d981e42cda72ddec2f5e057caf94592c8d32ca29b71f00f4f8bb85e3",
+    "extraction_method": "lxml",
+    "extraction_success": true,
+    "schema_version": "1.0",
+    "images": [
+      {
+        "image_id": "hc_pediatric:children-sleepwear:727c07cb:img0",
+        "section_id": "s0",
+        "image_url": "https://www.canada.ca/content/dam/hc-sc/images/services/safe-sleep/children-sleepwear/children-sleepwear.jpg",
+        "linked_url": null,
+        "alt_text": "Five children sit on a bed wearing sleepwear",
+        "caption": null,
+        "text_description": null,
+        "text_description_source": null
+      }
+    ],
+    "references": [],
+    "sections": [
+      {
+        "section_id": "s0",
+        "order": 0,
+        "level": 1,
+        "heading": "Introduction",
+        "heading_path": [
+          "Children's sleepwear safety"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "Learn to dress your child safely for sleep time."
+          }
+        ]
+      },
+      {
+        "section_id": "s1",
+        "order": 1,
+        "level": 2,
+        "heading": "Types of sleepwear",
+        "heading_path": [
+          "Children's sleepwear safety",
+          "Types of sleepwear"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "list",
+            "lead_in": "Loose-fitting sleepwear includes:",
+            "text": "- nightgowns\n- loose pyjamas\n- baby doll pyjamas\n  - these are a loose-fitting short and top set"
+          },
+          {
+            "type": "list",
+            "lead_in": "Tight-fitting sleepwear includes:",
+            "text": "- sleepers\n- polo pyjamas\n  - these are a 2-piece clothing set\n  - the long-sleeved top and pants have cuffs to keep the pants and top in place"
+          },
+          {
+            "type": "paragraph",
+            "text": "Bathrobes are also considered sleepwear because children often wear them after baths while getting ready for bed. Remember to remove them before your child goes to sleep to avoid strangulation on bathrobe belts, ties or sashes."
+          },
+          {
+            "type": "paragraph",
+            "text": "If your child wears a bathrobe when they're awake, make sure any belts, ties or sashes on children's bathrobes are stitched firmly to the centre back of these products."
+          }
+        ]
+      },
+      {
+        "section_id": "s2",
+        "order": 2,
+        "level": 2,
+        "heading": "Fabrics and flammability",
+        "heading_path": [
+          "Children's sleepwear safety",
+          "Fabrics and flammability"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "paragraph",
+            "text": "For sleep time, your child is safest when dressed in sleepwear. That's because the flammability requirements for children's daywear are different than those for sleepwear."
+          },
+          {
+            "type": "paragraph",
+            "text": "Children's sleepwear sold in Canada must meet strict flammability requirements. These requirements help to protect children from burns if their sleepwear comes in contact with ignition sources, like stove elements, candles and matches."
+          },
+          {
+            "type": "paragraph",
+            "text": "Loose-fitting sleepwear (styles with flowing skirts, wide sleeves or wide ruffles) may be more likely to catch on fire than tight-fitting sleepwear (styles like polo pyjamas)."
+          },
+          {
+            "type": "paragraph",
+            "text": "If you prefer 100% cotton fabrics, tight-fitting sleepwear is the safer option."
+          },
+          {
+            "type": "paragraph",
+            "text": "If your child wears loose-fitting sleepwear, make sure it's made of slower-burning fabrics. Cotton, cotton-blend and rayon fabrics tend to catch fire and burn more quickly than most synthetic materials. Nylon and polyester do not catch fire as easily as cotton does and they tend to burn more slowly."
+          },
+          {
+            "type": "callout",
+            "text": "Teach your children about the dangers of fire. Tell them to \"stop, drop and roll\" if their clothes catch fire."
+          }
+        ]
+      },
+      {
+        "section_id": "s3",
+        "order": 3,
+        "level": 2,
+        "heading": "Sleepwear safety tips",
+        "heading_path": [
+          "Children's sleepwear safety",
+          "Sleepwear safety tips"
+        ],
+        "parent_section_id": null,
+        "blocks": [
+          {
+            "type": "list",
+            "lead_in": "Follow these safety tips to help keep your children safe while they are sleeping:",
+            "text": "- dress them in actual sleepwear when putting them to bed\n  - some daywear may not meet the flammability requirements for sleepwear\n- dress them in size-appropriate sleepwear\n  - sleepwear that's too big can come into contact with an ignition source more easily and may burn more quickly\n- check sleepwear regularly for:\n  - loose buttons, snaps, zipper pulls or other small parts, which could become a choking hazard\n  - loose threads and fix them immediately, as the threads can become wrapped around your child's arms, legs, fingers, toes or neck and cause injury"
+          }
+        ]
+      }
+    ]
+  }
+]

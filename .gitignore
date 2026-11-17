@@ -1,0 +1,58 @@
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+
+# Testing and linting
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Generated crawler data
+WebCrawler/data/raw/
+WebCrawler/data/extracted/
+WebCrawler/data/cleaned/
+WebCrawler/data/chunks/
+WebCrawler/data/manifests/
+
+# Local databases and vector indexes
+*.db
+*.sqlite
+*.sqlite3
+*.faiss
+*.index
+chroma_db/
+qdrant_storage/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
