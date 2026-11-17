@@ -10,14 +10,16 @@ def field_parts(document, base, block):
     parts = []
     fields = ["lead_in", "caption", "text"]
     if block["type"] == "image":
-        fields = ["caption", "text", "text_description"]
-        if not any((block.get(f) or "").strip() for f in ("text", "text_description")):
+        fields = ["caption", "text", "img_text", "text_description"]
+        if not any((block.get(f) or "").strip() for f in ("text", "img_text", "text_description")):
             fields.append("alt_text")
+    elif block["type"] == "document_link":
+        fields = ["text", "url"]
     rendered = set()
     for name in fields:
         value = block.get(name)
         if isinstance(value, str) and value.strip():
-            role = "alias" if block["type"] == "image" and value in rendered else "body"
+            role = "alias" if block["type"] in {"image", "document_link"} and value in rendered else "body"
             parts.append(span(document, base + "/" + name, role=role))
             rendered.add(value)
     for index, value in enumerate(block.get("footnotes", [])):

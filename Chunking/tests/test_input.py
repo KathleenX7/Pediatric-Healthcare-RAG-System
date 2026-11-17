@@ -36,7 +36,8 @@ def test_unknown_blocks_and_invalid_parents_fail(document):
         Document.model_validate(raw)
 
 
-def test_scope_permission_and_extraction_are_distinct(document, config, tokenizer):
+def test_scope_permission_and_extraction_are_distinct(document, configure, tokenizer):
+    config = configure(source_allowlist=["HC_PEDIATRIC"])
     for field, value, code in [("source_id", "CPS_DOCUMENTS", "source_out_of_scope"),
                                 ("permission_status", "metadata_only", "ineligible_document"),
                                 ("extraction_success", False, "ineligible_document")]:

@@ -10,8 +10,11 @@ class InputModel(BaseModel):
 
 
 class Block(InputModel):
-    type: Literal["paragraph", "list", "table", "callout", "image"]
-    text: str
+    type: Literal["paragraph", "list", "table", "callout", "image", "document_link"]
+    text: str | None = None
+    img_text: str | None = None
+    url: str | None = None
+    linked_doc_id: str | None = None
     lead_in: str | None = None
     caption: str | None = None
     footnotes: list[str] = Field(default_factory=list)
@@ -23,8 +26,12 @@ class Block(InputModel):
 
     @model_validator(mode="after")
     def image_identity(self):
+        if self.type != "image" and self.text is None:
+            raise ValueError("non-image blocks require text")
         if self.type == "image" and (not self.image_id or not self.image_url):
             raise ValueError("image blocks require image_id and image_url")
+        if self.type == "document_link" and (not self.url or not self.url.startswith(("https://", "http://"))):
+            raise ValueError("document_link blocks require an HTTP(S) url")
         return self
 
 

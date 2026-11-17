@@ -22,9 +22,6 @@ def chunk_document(document, config, tokenizer):
     if document["permission_status"] != "approved_full_text" or not document["extraction_success"]:
         result.issues.append(Issue(severity="error", code="ineligible_document", message="full-text permission and successful extraction required", doc_id=doc_id))
         return result
-    if document["language"] != "en":
-        result.issues.append(Issue(severity="error", code="unsupported_language", message="initial sentence rules support English only", doc_id=doc_id))
-        return result
     try:
         validate_document_rules(document, version, config.rules)
     except ValueError as error:
@@ -94,7 +91,7 @@ def chunk_document(document, config, tokenizer):
                 elif unit.kind == "list":
                     flush()
                     packed.extend(list_fragments(document, unit, fits))
-                elif unit.kind in {"callout", "group"}:
+                elif unit.kind in {"callout", "group", "document_link"}:
                     flush()
                     if not fits(unit.spans):
                         raise ValueError(f"indivisible {unit.kind} exceeds token budget")
@@ -135,6 +132,11 @@ def chunk_document(document, config, tokenizer):
                                            + [i["image_id"] for i in document.get("images", []) if i.get("section_id") == section["section_id"]]))
             block_indices = {int(p.json_pointer.split("/")[4]) for p in unit.spans if p.json_pointer.startswith(f"/sections/{section_index}/blocks/")}
             links = [link for i in sorted(block_indices) for link in section["blocks"][i].get("links", [])]
+            for i in sorted(block_indices):
+                block = section["blocks"][i]
+                if block["type"] == "document_link":
+                    links.append({key: block[key] for key in ("text", "url", "linked_doc_id")
+                                  if isinstance(block.get(key), str)})
             result.chunks.append(Chunk(
                 chunk_id=digest(identity), doc_id=doc_id, document_version=version,
                 source_content_sha256=document["content_sha256"], chunker_version=__version__,

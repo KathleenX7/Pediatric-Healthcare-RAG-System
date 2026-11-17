@@ -7,6 +7,7 @@ import pysbd
 from .provenance import excerpt
 from .render import Unit
 
+# Shared boundary heuristic for all inputs; source language metadata is not a gate.
 SEGMENTER = pysbd.Segmenter(language="en", clean=False, char_span=True)
 
 
