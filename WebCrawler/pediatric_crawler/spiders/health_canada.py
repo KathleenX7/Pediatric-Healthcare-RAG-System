@@ -229,16 +229,16 @@ class HealthCanadaSpider(SitemapSpider):
                 meta={"allow_offsite": True},
             )
 
-def parse_pdf(self, response, source, canonical_pdf_url, title_hint):
-    document = extract_pdf_document(
-        response.body,
-        canonical_pdf_url,
-        source,
-        requested_url=response.url,
-        title_hint=title_hint,
-    )
+    def parse_pdf(self, response, source, canonical_pdf_url, title_hint):
+        document = extract_pdf_document(
+            response.body,
+            canonical_pdf_url,
+            source,
+            requested_url=response.url,
+            title_hint=title_hint,
+        )
 
-    if document:
-        yield document
-    else:
-        self.logger.warning("PDF extraction failed: %s", response.url)
+        if document:
+            yield document
+        else:
+            self.logger.warning("PDF extraction failed: %s", response.url)
