@@ -36,6 +36,12 @@
   .text { white-space: pre-wrap; font-size: 13px; max-height: 260px; overflow-y: auto; border-top: 1px solid #eee; padding-top: 6px; }
   .grid.expanded .text { max-height: none; }
   .missing { color: #b00; }
+  .grade { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 4px; white-space: nowrap; margin-left: auto; }
+  .g2 { background: #1e7a3c; color: #fff; }
+  .g1 { background: #f2c94c; color: #4a3b00; }
+  .g0 { background: #e0e0e0; color: #555; }
+  .gna { background: #fff; color: #999; border: 1px dashed #bbb; }
+  .summary { font-size: 13px; margin-bottom: 10px; }
   mark { background: #ffe27a; }
 </style>
 </head>
@@ -90,6 +96,10 @@ function renderMain() {
   const srcIds = new Set(q.source_doc_ids || []);
   let html = `<h2>${esc(p.qid)}: ${esc(q.question || '')}</h2>
     <div class="meta">${esc(q.category || '')} · answerable: ${esc(q.answerable || '?')}</div>`;
+  if (q.source_docs && q.source_docs.length) {
+    html += `<div class="meta"><b>Gold source document${q.source_docs.length > 1 ? 's' : ''}:</b> ` + q.source_docs.map(d =>
+      d.url ? `<a href="${esc(d.url)}" target="_blank">${esc(d.title || d.id)}</a>` : esc(d.title || d.id)).join(' · ') + `</div>`;
+  }
   if (q.evidence && q.evidence.length) {
     html += `<div class="evidence"><h4>Gold supporting evidence</h4>` + q.evidence.map(e =>
       `<div class="ev"><b>${esc(e.doc)}</b> — ${esc(e.section)} (grade ${esc(e.grade)})<br>${esc(e.passage)}</div>`).join('') + `</div>`;
@@ -101,13 +111,22 @@ function renderMain() {
       <input id="hl" placeholder="Highlight terms…" value="${esc(highlight)}" style="padding:4px 8px;border:1px solid #bbb;border-radius:5px">
       <span style="color:#2e9e4f">▌ = from a gold source document</span>
     </div>
+    <div class="summary">${(() => {
+      const gs = p.chunks.map(id => ((DATA.grades || {})[p.qid + '|' + id] || {}).reviewed);
+      const n = v => gs.filter(x => x === v).length;
+      return `Reviewed relevance in top 10: <b>${n('2')}</b> direct (2) · <b>${n('1')}</b> partial (1) · <b>${n('0')}</b> irrelevant (0)` + (gs.some(x => !x) ? ` · ${gs.filter(x => !x).length} unjudged` : '');
+    })()}</div>
     <div class="grid ${layout === 'list' ? 'list' : ''} ${expanded ? 'expanded' : ''}">`;
   p.chunks.forEach((id, r) => {
     const c = DATA.chunks[id];
     if (!c) { html += `<div class="card"><div class="head"><span class="rank">#${r+1}</span><span class="missing">Chunk not found in chunk files</span></div><div class="cid">${esc(id)}</div></div>`; return; }
     const isSrc = srcIds.has(c.doc_id);
+    const g = (DATA.grades || {})[p.qid + '|' + id] || {};
+    const label = {'2': '2 · direct', '1': '1 · partial', '0': '0 · irrelevant'}[g.reviewed];
+    const gradeHtml = label ? `<span class="grade g${g.reviewed}" title="reviewed_relevance${g.suggested ? ' (suggested: ' + g.suggested + ')' : ''}">${label}</span>`
+                            : `<span class="grade gna" title="not in pooled_review.csv">unjudged</span>`;
     html += `<div class="card ${isSrc ? 'src' : ''}">
-      <div class="head"><span class="rank">#${r+1}</span><span class="title">${esc(c.title)}</span>${isSrc ? '<span class="badge">gold doc</span>' : ''}</div>
+      <div class="head"><span class="rank">#${r+1}</span><span class="title">${esc(c.title)}</span>${isSrc ? '<span class="badge">gold doc</span>' : ''}${gradeHtml}</div>
       <div class="heading">${esc(c.heading)} · ${esc(c.type)} · ${esc(c.tokens)} tok ${c.url ? `· <a href="${esc(c.url)}" target="_blank">source</a>` : ''}</div>
       <div class="cid" title="Click to copy" data-id="${esc(id)}">${esc(id)}</div>
       <div class="text">${hl(c.text)}</div>
