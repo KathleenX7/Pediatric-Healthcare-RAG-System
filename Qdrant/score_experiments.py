@@ -9,7 +9,8 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from run_experiments import (
-    EVAL_DIR, EXPERIMENTS, TOP_K, check_corpus, experiment_rankings, read_questions, write_csv,
+    EVAL_DIR, EXPERIMENTS, TOP_K, TOP_K_FIELDS, check_corpus, experiment_rankings,
+    ranked_chunk_row, read_questions, write_csv,
 )
 from upload_embeddings import ROOT
 
@@ -55,6 +56,7 @@ def question_metrics(ranking, judgments):
 
 def evaluate(client, questions, judgments):
     metrics = {experiment: [] for experiment in EXPERIMENTS}
+    ranked_rows = {experiment: [] for experiment in EXPERIMENTS}
     for number, (qid, question) in enumerate(questions.items(), 1):
         runs = experiment_rankings(client, question)
         gold = judgments.get(qid, {})
@@ -68,7 +70,9 @@ def evaluate(client, questions, judgments):
                 "Use the same questions and Qdrant snapshot as the pooling run."
             )
         for experiment, ranking in runs.items():
-            scores = question_metrics([chunk_id for chunk_id, _, _ in ranking], gold)
+            ranked_row = ranked_chunk_row(qid, ranking)
+            ranked_rows[experiment].append(ranked_row)
+            scores = question_metrics([chunk_id for chunk_id, _, _ in ranking[:TOP_K]], gold)
             if scores is not None:
                 metrics[experiment].append(scores)
         if number % 25 == 0:
@@ -81,7 +85,7 @@ def evaluate(client, questions, judgments):
             index, "Header Aware Chunking", model, strategy,
             *(means or ["", "", ""]), len(scores), len(questions) - len(scores),
         ])
-    return rows
+    return rows, ranked_rows
 
 
 def main():
@@ -91,8 +95,15 @@ def main():
     parser.add_argument("--db-path", type=Path, default=ROOT / "qdrant_data")
     parser.add_argument("--output", type=Path, default=EVAL_DIR / "experiment_metrics.csv")
     args = parser.parse_args()
-    if args.output.resolve() in {args.questions.resolve(), args.judgments.resolve()}:
-        parser.error("--output must differ from the input CSVs.")
+    ranking_paths = {
+        (model, strategy): args.output.parent / f"{model}_{strategy}_top10.csv"
+        for model, strategy in EXPERIMENTS
+    }
+    outputs = {path.resolve() for path in (args.output, *ranking_paths.values())}
+    if len(outputs) != len(ranking_paths) + 1:
+        parser.error("Metrics and ranking CSVs must have distinct paths.")
+    if outputs & {args.questions.resolve(), args.judgments.resolve()}:
+        parser.error("Output CSVs must differ from the input CSVs.")
 
     try:
         questions = {qid: question for qid, question, _ in read_questions(args.questions)}
@@ -104,7 +115,7 @@ def main():
         client = QdrantClient(path=str(args.db_path))
         try:
             check_corpus(client)
-            rows = evaluate(client, questions, judgments)
+            rows, ranked_rows = evaluate(client, questions, judgments)
         finally:
             client.close()
         args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -112,6 +123,9 @@ def main():
             "experiment_id", "chunking", "model", "strategy", "recall_at_10", "mrr_at_10",
             "ndcg_at_10", "questions_scored", "questions_without_relevant_chunks",
         ), rows)
+        for experiment, path in ranking_paths.items():
+            write_csv(path, TOP_K_FIELDS, ranked_rows[experiment])
+            print(f"Wrote {path}")
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
     for _, _, model, strategy, recall, mrr, ndcg, count, excluded in rows:

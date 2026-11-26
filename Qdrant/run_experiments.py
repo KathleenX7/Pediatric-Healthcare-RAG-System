@@ -13,6 +13,7 @@ from search_chunks import fuse_rankings, hybrid_depth, search, tokenize
 from upload_embeddings import EXPORTS, ROOT
 
 TOP_K = 10
+TOP_K_FIELDS = ("question_id", *(f"chunk_{rank}" for rank in range(1, TOP_K + 1)))
 EXPERIMENTS = tuple(
     (model, strategy)
     for model in ("embeddinggemma2", "medcpt")
@@ -100,6 +101,11 @@ def suggest_grade(payload, evidence):
     return max(matching, default="")
 
 
+def ranked_chunk_row(question_id, ranking):
+    chunk_ids = [chunk_id for chunk_id, _, _ in ranking[:TOP_K]]
+    return [question_id, *chunk_ids, *[""] * (TOP_K - len(chunk_ids))]
+
+
 def write_csv(path, fields, rows):
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
@@ -140,8 +146,7 @@ def main():
         check_corpus(client)
         for number, (question_id, question, evidence) in enumerate(questions, 1):
             pooled = pool(client, question)
-            top = [chunk_id for chunk_id, _, _ in pooled[:TOP_K]]
-            ranked_rows.append([question_id, *top, *[""] * (TOP_K - len(top))])
+            ranked_rows.append(ranked_chunk_row(question_id, pooled))
 
             # Blind review order hides both source-system attribution and pool rank.
             for chunk_id, _, p in sorted(pooled, key=lambda hit: uuid5(
@@ -163,9 +168,7 @@ def main():
         "question_id", "question", "chunk_id", "document_id", "document_title",
         "source_url", "chunk_text", "suggested_relevance", "reviewed_relevance",
     ), review_rows)
-    write_csv(rankings_path, (
-        "question_id", *(f"chunk_{rank}" for rank in range(1, TOP_K + 1)),
-    ), ranked_rows)
+    write_csv(rankings_path, TOP_K_FIELDS, ranked_rows)
     print(f"Wrote {len(review_rows)} review candidates and {len(ranked_rows)} top-ten rankings.")
 
 

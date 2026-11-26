@@ -77,6 +77,8 @@ Use the blinded review CSV during grading. Save the reviewed file as CSV with it
 
 The scorer reruns retrieval against the same questions and database, checks that the candidate pool matches the reviewed pool, and writes `Eval_Questions/experiment_metrics.csv`. Each experiment gets one row with Recall@10, MRR@10, and nDCG@10. Recall and MRR count grades 1 and 2 as relevant. nDCG gives grade 2 more weight. Questions with no relevant judged chunks are reported separately and excluded from the averages.
 
+Step 8 also writes one ranked CSV per model and strategy beside the metrics file, such as `medcpt_dense_top10.csv`. Each lists the retrieved chunk IDs in order using the same columns as `pooled_top10.csv`. The pooled file shows the combined retrieval ranking. The reviewed grades in `pooled_review.csv` are the ground truth for scoring.
+
 If you pooled into another directory, pass its reviewed CSV with `--judgments` and choose the metrics path with `--output`.
 
 ## When to repeat steps
