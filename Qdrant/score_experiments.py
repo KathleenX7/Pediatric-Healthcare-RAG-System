@@ -9,13 +9,13 @@ from pathlib import Path
 from qdrant_client import QdrantClient
 
 from run_experiments import (
-    EVAL_DIR, EXPERIMENTS, TOP_K, TOP_K_FIELDS, check_corpus, experiment_rankings,
+    EVAL_DIR, EXPERIMENTS, MODELS, TOP_K, TOP_K_FIELDS, check_corpus, experiment_rankings,
     ranked_chunk_row, read_questions, write_csv,
 )
 from upload_embeddings import ROOT
 
 
-def read_judgments(path, questions):
+def read_judgments(path, questions, *, skipped_ids=()):
     judgments = defaultdict(dict)
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
@@ -24,6 +24,8 @@ def read_judgments(path, questions):
             raise ValueError(f"{path} must contain the pooled review columns.")
         for row in reader:
             qid = row["question_id"].strip()
+            if qid in skipped_ids:
+                continue
             if qid not in questions:
                 raise ValueError(f"{path}:{reader.line_num}: unknown question ID {qid!r}.")
             chunk_id = row["chunk_id"].strip()
@@ -43,25 +45,31 @@ def dcg(grades):
                      for rank, grade in enumerate(grades, 1))
 
 
-def question_metrics(ranking, judgments):
+def question_metrics(ranking, judgments, cutoff=TOP_K):
     """Use grades 1 and 2 for binary metrics and preserve grades for nDCG."""
     relevant = sum(grade > 0 for grade in judgments.values())
     if not relevant:
         return None
-    grades = [judgments[chunk_id] for chunk_id in ranking[:TOP_K]]
-    ideal = sorted(judgments.values(), reverse=True)[:TOP_K]
+    grades = [judgments[chunk_id] for chunk_id in ranking[:cutoff]]
+    ideal = sorted(judgments.values(), reverse=True)[:cutoff]
     first = next((rank for rank, grade in enumerate(grades, 1) if grade > 0), None)
     return sum(grade > 0 for grade in grades) / relevant, 1 / first if first else 0, dcg(grades) / dcg(ideal)
 
 
-def evaluate(client, questions, judgments):
-    metrics = {experiment: [] for experiment in EXPERIMENTS}
-    ranked_rows = {experiment: [] for experiment in EXPERIMENTS}
+STANDARD_METRICS = (("recall", 10), ("mrr", 10), ("ndcg", 10))
+METRIC_INDEX = {"recall": 0, "mrr": 1, "ndcg": 2}
+
+
+def evaluate(client, questions, judgments, model_names=MODELS, metric_specs=STANDARD_METRICS):
+    experiments = [experiment for experiment in EXPERIMENTS if experiment[0] in model_names]
+    metrics = {experiment: [] for experiment in experiments}
+    ranked_rows = {experiment: [] for experiment in experiments}
+    cutoffs = sorted({cutoff for _, cutoff in metric_specs})
     for number, (qid, question) in enumerate(questions.items(), 1):
-        runs = experiment_rankings(client, question)
+        runs = experiment_rankings(client, question, model_names)
         gold = judgments.get(qid, {})
         pooled_ids = {chunk_id for ranking in runs.values() for chunk_id, _, _ in ranking}
-        if pooled_ids != gold.keys():
+        if pooled_ids - gold.keys() or (model_names == MODELS and gold.keys() - pooled_ids):
             missing = len(pooled_ids - gold.keys())
             extra = len(gold.keys() - pooled_ids)
             raise ValueError(
@@ -72,9 +80,12 @@ def evaluate(client, questions, judgments):
         for experiment, ranking in runs.items():
             ranked_row = ranked_chunk_row(qid, ranking)
             ranked_rows[experiment].append(ranked_row)
-            scores = question_metrics([chunk_id for chunk_id, _, _ in ranking[:TOP_K]], gold)
-            if scores is not None:
-                metrics[experiment].append(scores)
+            chunk_ids = [chunk_id for chunk_id, _, _ in ranking[:TOP_K]]
+            scores = {cutoff: question_metrics(chunk_ids, gold, cutoff) for cutoff in cutoffs}
+            if scores[cutoffs[0]] is not None:
+                metrics[experiment].append([
+                    scores[cutoff][METRIC_INDEX[metric]] for metric, cutoff in metric_specs
+                ])
         if number % 25 == 0:
             print(f"Scored {number}/{len(questions)} questions.", flush=True)
 
@@ -83,21 +94,23 @@ def evaluate(client, questions, judgments):
         means = [f"{math.fsum(values) / len(scores):.8f}" for values in zip(*scores)]
         rows.append([
             index, "Header Aware Chunking", model, strategy,
-            *(means or ["", "", ""]), len(scores), len(questions) - len(scores),
+            *(means or [""] * len(metric_specs)), len(scores), len(questions) - len(scores),
         ])
     return rows, ranked_rows
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, model_names=MODELS, metric_specs=STANDARD_METRICS,
+         default_output=EVAL_DIR / "experiment_metrics.csv", description=__doc__,
+         question_filter=None):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--questions", type=Path, default=EVAL_DIR / "questions_benchmark_300.csv")
     parser.add_argument("--judgments", type=Path, default=EVAL_DIR / "pooled_review.csv")
     parser.add_argument("--db-path", type=Path, default=ROOT / "qdrant_data")
-    parser.add_argument("--output", type=Path, default=EVAL_DIR / "experiment_metrics.csv")
+    parser.add_argument("--output", type=Path, default=default_output)
     args = parser.parse_args()
     ranking_paths = {
         (model, strategy): args.output.parent / f"{model}_{strategy}_top10.csv"
-        for model, strategy in EXPERIMENTS
+        for model, strategy in EXPERIMENTS if model in model_names
     }
     outputs = {path.resolve() for path in (args.output, *ranking_paths.values())}
     if len(outputs) != len(ranking_paths) + 1:
@@ -106,31 +119,39 @@ def main():
         parser.error("Output CSVs must differ from the input CSVs.")
 
     try:
-        questions = {qid: question for qid, question, _ in read_questions(args.questions)}
+        benchmark = list(read_questions(args.questions))
+        questions = {
+            qid: question for qid, question, _ in benchmark
+            if question_filter is None or question_filter(qid)
+        }
+        skipped_ids = {qid for qid, _, _ in benchmark} - questions.keys()
         if not questions:
             raise ValueError("No benchmark questions found.")
-        judgments = read_judgments(args.judgments, questions)
+        judgments = read_judgments(args.judgments, questions, skipped_ids=skipped_ids)
         if not args.db_path.is_dir():
             raise ValueError(f"Database not found at {args.db_path}. Run Qdrant/upload_embeddings.py first.")
         client = QdrantClient(path=str(args.db_path))
         try:
-            check_corpus(client)
-            rows, ranked_rows = evaluate(client, questions, judgments)
+            check_corpus(client, model_names)
+            rows, ranked_rows = evaluate(client, questions, judgments, model_names, metric_specs)
         finally:
             client.close()
         args.output.parent.mkdir(parents=True, exist_ok=True)
         write_csv(args.output, (
-            "experiment_id", "chunking", "model", "strategy", "recall_at_10", "mrr_at_10",
-            "ndcg_at_10", "questions_scored", "questions_without_relevant_chunks",
+            "experiment_id", "chunking", "model", "strategy",
+            *(f"{metric}_at_{cutoff}" for metric, cutoff in metric_specs),
+            "questions_scored", "questions_without_relevant_chunks",
         ), rows)
         for experiment, path in ranking_paths.items():
             write_csv(path, TOP_K_FIELDS, ranked_rows[experiment])
             print(f"Wrote {path}")
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
-    for _, _, model, strategy, recall, mrr, ndcg, count, excluded in rows:
-        print(f"{model:16} {strategy:6} Recall@10={recall or 'N/A'} "
-              f"MRR@10={mrr or 'N/A'} nDCG@10={ndcg or 'N/A'} "
+    for _, _, model, strategy, *values, count, excluded in rows:
+        labels = {"recall": "Recall", "mrr": "MRR", "ndcg": "nDCG"}
+        summary = " ".join(f"{labels[metric]}@{cutoff}={value or 'N/A'}"
+                           for (metric, cutoff), value in zip(metric_specs, values, strict=True))
+        print(f"{model:16} {strategy:6} {summary} "
               f"({count} scored, {excluded} with no relevant judgments)")
     print(f"Wrote {args.output}")
 

@@ -81,6 +81,14 @@ Step 8 also writes one ranked CSV per model and strategy beside the metrics file
 
 If you pooled into another directory, pass its reviewed CSV with `--judgments` and choose the metrics path with `--output`.
 
+### Score only EmbeddingGemma 2 (optional)
+
+```bash
+.venv/bin/python Qdrant/score_gemma_experiments.py
+```
+
+This scores BM25, hybrid, and dense for even-numbered question IDs (Q002, Q004, and so on) using the reviewed pool. It writes the summary metrics and three top-10 ranking CSVs under `Eval_Questions/gemma_only/`. The reviewed pool can include chunks retrieved only by MedCPT. Every chunk retrieved by the Gemma runs still needs a reviewed grade.
+
 ## When to repeat steps
 
 - **New question or retrieval strategy for a quick lookup** → run the search command.

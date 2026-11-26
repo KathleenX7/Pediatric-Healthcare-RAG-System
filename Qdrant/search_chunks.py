@@ -5,12 +5,21 @@ import json
 import math
 import re
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
 from qdrant_client import QdrantClient, models
 
 from upload_embeddings import DIMENSIONS, EXPORTS, ROOT
 
+
+@lru_cache(maxsize=1)
+def load_gemma_encoder(article_encoder):
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(
+        article_encoder, config_kwargs={"vision_config": None, "audio_config": None},
+    )
 
 def encode_query(model, article_encoder, question):
     if model == "medcpt":
@@ -24,11 +33,7 @@ def encode_query(model, article_encoder, question):
         with torch.inference_mode():
             return encoder(**inputs).last_hidden_state[0, 0].tolist()
 
-    from sentence_transformers import SentenceTransformer
-
-    encoder = SentenceTransformer(
-        article_encoder, config_kwargs={"vision_config": None, "audio_config": None},
-    )
+    encoder = load_gemma_encoder(article_encoder)
     text = f"task: search result | query: {question}"
     if len(encoder.tokenizer(text, truncation=False)["input_ids"]) > encoder.max_seq_length:
         raise ValueError("Question exceeds EmbeddingGemma 2's token limit.")

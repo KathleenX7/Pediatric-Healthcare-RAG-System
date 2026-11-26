@@ -14,9 +14,10 @@ from upload_embeddings import EXPORTS, ROOT
 
 TOP_K = 10
 TOP_K_FIELDS = ("question_id", *(f"chunk_{rank}" for rank in range(1, TOP_K + 1)))
+MODELS = ("embeddinggemma2", "medcpt")
 EXPERIMENTS = tuple(
     (model, strategy)
-    for model in ("embeddinggemma2", "medcpt")
+    for model in MODELS
     for strategy in ("bm25", "hybrid", "dense")
 )
 EVAL_DIR = ROOT / "Eval_Questions"
@@ -53,25 +54,26 @@ def collection_corpus(client, collection):
             return corpus
 
 
-def check_corpus(client):
-    for model in EXPORTS:
+def check_corpus(client, model_names=MODELS):
+    for model in model_names:
         if not client.collection_exists(model):
             raise ValueError(f"Missing collection {model!r}. Run Qdrant/upload_embeddings.py first.")
-    gemma = collection_corpus(client, "embeddinggemma2")
-    medcpt = collection_corpus(client, "medcpt")
-    if not gemma or gemma != medcpt:
+    corpus = collection_corpus(client, model_names[0])
+    if not corpus:
+        raise ValueError(f"Collection {model_names[0]!r} contains no chunks.")
+    if any(collection_corpus(client, model) != corpus for model in model_names[1:]):
         raise ValueError("Upload the same chunk corpus to both collections before comparing runs.")
     config_hashes = defaultdict(set)
-    for _, _, _, publisher, config_hash in gemma.values():
+    for _, _, _, publisher, config_hash in corpus.values():
         config_hashes[publisher].add(config_hash)
     for publisher, hashes in config_hashes.items():
         if len(hashes) > 1:
             raise ValueError(f"The collections contain multiple chunking configurations for {publisher}.")
 
 
-def experiment_rankings(client, question):
+def experiment_rankings(client, question, model_names=MODELS):
     rankings = {}
-    for model in ("embeddinggemma2", "medcpt"):
+    for model in model_names:
         depth = hybrid_depth(TOP_K)
         lexical = search(client, model, "bm25", question, depth)
         dense = search(client, model, "dense", question, depth)
