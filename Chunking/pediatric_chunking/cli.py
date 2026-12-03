@@ -57,7 +57,17 @@ def build(args):
                 counters["non_document_records"] += 1
                 continue
             record_id = raw.get("doc_id") if isinstance(raw.get("doc_id"), str) else None
-            if raw.get("source_id") not in config.source_allowlist:
+            source_id = raw.get("source_id")
+            # Malformed routing metadata is an input error, not an intentional
+            # source exclusion. Full document validation follows scope filtering.
+            if not isinstance(source_id, str) or not source_id.strip():
+                counters["rejected_records"] += 1
+                issues.append(Issue(severity="error", code="invalid_document",
+                                    message="source_id must be a non-blank string",
+                                    file=str(input_path), line=line, doc_id=record_id,
+                                    json_pointer="/source_id"))
+                continue
+            if source_id not in config.source_allowlist:
                 counters["out_of_scope_records"] += 1
                 issues.append(Issue(severity="info", code="source_out_of_scope", message="source is not enabled for this run", file=str(input_path), line=line, doc_id=record_id))
                 continue

@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from pediatric_chunking.cli import main
 from pediatric_chunking.config import canonical
 from pediatric_chunking.tokenizer import file_hash
@@ -49,6 +51,62 @@ def test_invalid_document_identifier_is_a_data_error_not_a_setup_error(tmp_path,
     path = tmp_path / "source.jsonl"
     path.write_text(json.dumps(raw) + "\n")
     assert build(path, tmp_path / "run") == 1
+
+
+@pytest.mark.parametrize("source_fields", [
+    pytest.param({}, id="missing"),
+    pytest.param({"source_id": None}, id="null"),
+    pytest.param({"source_id": 123}, id="number"),
+    pytest.param({"source_id": True}, id="boolean"),
+    pytest.param({"source_id": []}, id="list"),
+    pytest.param({"source_id": {}}, id="object"),
+    pytest.param({"source_id": ""}, id="empty"),
+    pytest.param({"source_id": " \t\n"}, id="whitespace"),
+])
+def test_malformed_source_id_blocks_ready_run_even_with_valid_document(tmp_path, document, source_fields):
+    valid = document([{"type": "paragraph", "text": "Valid source evidence."}])
+    malformed = {**valid, "doc_id": "hc:malformed-source"}
+    malformed.pop("source_id")
+    malformed.update(source_fields)
+    path = tmp_path / "source.jsonl"
+    path.write_text("\n" + json.dumps(valid) + "\n" + json.dumps(malformed) + "\n")
+    output = tmp_path / "run"
+
+    assert build(path, output) == 1
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["status"] == "needs_review"
+    assert manifest["record_counts"]["rejected_records"] == 1
+    assert manifest["record_counts"].get("out_of_scope_records", 0) == 0
+    issues = [json.loads(line) for line in (output / "issues.jsonl").read_text().splitlines()]
+    errors = [issue for issue in issues if issue["severity"] == "error"]
+    assert len(errors) == 1
+    assert errors[0]["code"] == "invalid_document" and "source_id" in errors[0]["message"]
+    assert errors[0]["file"] == str(path) and errors[0]["line"] == 3
+    assert errors[0]["doc_id"] == malformed["doc_id"]
+    assert errors[0]["json_pointer"] == "/source_id"
+    assert not any(i["code"] == "source_out_of_scope" for i in issues)
+    chunks = [json.loads(line) for line in (output / "chunks.jsonl").read_text().splitlines()]
+    assert chunks and all(c["doc_id"] == valid["doc_id"] and not c["index_eligible"] for c in chunks)
+
+
+@pytest.mark.parametrize("record,counter,expected_issue", [
+    ({"record_type": "document", "doc_id": "other-source", "source_id": "OTHER_SOURCE"},
+     "out_of_scope_records", "source_out_of_scope"),
+    ({"record_type": "metadata"}, "non_document_records", None),
+])
+def test_intentional_scope_exclusions_still_allow_ready_run(tmp_path, document, record, counter, expected_issue):
+    valid = document([{"type": "paragraph", "text": "Valid source evidence."}])
+    path = tmp_path / "source.jsonl"
+    path.write_text(json.dumps(valid) + "\n" + json.dumps(record) + "\n")
+    output = tmp_path / "run"
+    assert build(path, output) == 0
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["status"] == "ready" and manifest["record_counts"][counter] == 1
+    assert manifest["record_counts"].get("rejected_records", 0) == 0
+    issues = [json.loads(line) for line in (output / "issues.jsonl").read_text().splitlines()]
+    assert not any(i["severity"] == "error" for i in issues)
+    if expected_issue:
+        assert any(i["code"] == expected_issue and i["severity"] == "info" for i in issues)
 
 
 def test_duplicate_records_and_conflicting_versions_are_different(tmp_path, document):
