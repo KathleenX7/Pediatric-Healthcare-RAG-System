@@ -1,0 +1,4 @@
+experiment_id,chunking,model,strategy,recall_at_1,recall_at_3,recall_at_5,recall_at_10,mrr_at_3,mrr_at_5,mrr_at_10,ndcg_at_3,ndcg_at_5,ndcg_at_10,questions_scored,questions_without_relevant_chunks
+1,Header Aware Chunking,embeddinggemma2,bm25,0.08601930,0.22681675,0.33118233,0.49612862,0.89414414,0.89752252,0.89827327,0.67729822,0.63958679,0.63520866,148,2
+2,Header Aware Chunking,embeddinggemma2,hybrid,0.10152108,0.27611595,0.40607720,0.64447223,0.95495495,0.95664414,0.95664414,0.77056418,0.75237984,0.77358955,148,2
+3,Header Aware Chunking,embeddinggemma2,dense,0.11342383,0.27520652,0.39787441,0.63746527,0.98310811,0.98310811,0.98395270,0.76350128,0.74484635,0.77645779,148,2

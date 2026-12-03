@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual Review Chunk Viewer</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1d1d1f; background: #f5f5f7; display: flex; height: 100vh; }
+  #sidebar { width: 320px; border-right: 1px solid #ddd; background: #fff; display: flex; flex-direction: column; }
+  #search { margin: 10px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+  #qlist { overflow-y: auto; flex: 1; }
+  .qitem { padding: 8px 12px; border-bottom: 1px solid #eee; cursor: pointer; }
+  .qitem:hover { background: #f0f4ff; }
+  .qitem.active { background: #dbe6ff; }
+  .qitem .qid { font-weight: 600; font-size: 12px; color: #555; display: flex; justify-content: space-between; }
+  .qitem .counts { font-weight: 400; color: #888; }
+  .qitem .qtext { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #main { flex: 1; overflow-y: auto; padding: 16px 28px; }
+  h2 { margin: 0 0 6px; }
+  .meta { color: #666; font-size: 13px; margin-bottom: 8px; }
+  .evidence { background: #fffbe6; border: 1px solid #f0e2a0; border-radius: 8px; padding: 10px 14px; margin: 8px 0 14px; }
+  .evidence h4 { margin: 0 0 6px; }
+  .evidence .ev { margin: 6px 0; white-space: pre-wrap; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tabs button { padding: 6px 12px; border: 1px solid #bbb; background: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .tabs button.on { background: #2f5fd0; color: #fff; border-color: #2f5fd0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; font-size: 13px; }
+  .toolbar button, .toolbar select, .toolbar input { padding: 4px 10px; border: 1px solid #bbb; background: #fff; border-radius: 5px; font-size: 13px; }
+  .toolbar button { cursor: pointer; }
+  .summary { font-size: 13px; margin-bottom: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
+  .grid.list { grid-template-columns: 1fr; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; }
+  .card.src { border-left: 4px solid #2e9e4f; }
+  .card.cand { background: #eef4ff; border-color: #8fb0f0; }
+  .card .head { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; flex-wrap: wrap; }
+  .pos { font-weight: 700; background: #666; color: #fff; border-radius: 4px; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+  .badge { font-size: 11px; padding: 0 6px; border-radius: 4px; background: #e6f4ea; color: #1e7a3c; white-space: nowrap; }
+  .badge.cand { background: #2f5fd0; color: #fff; }
+  .title { font-weight: 600; font-size: 13px; }
+  .heading { color: #666; font-size: 12px; margin-bottom: 4px; }
+  .cid { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #999; cursor: pointer; }
+  .text { white-space: pre-wrap; font-size: 13px; max-height: 260px; overflow-y: auto; border-top: 1px solid #eee; padding-top: 6px; }
+  .expanded .text { max-height: none; }
+  .docblock { margin-bottom: 18px; }
+  .docblock h3 { margin: 0 0 6px; font-size: 15px; }
+  mark { background: #ffe27a; }
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <input id="search" placeholder="Filter questions (id or text)…">
+  <div id="qlist"></div>
+</div>
+<div id="main"></div>
+<script>
+const DATA = __DATA__;
+const qlist = document.getElementById('qlist');
+const main = document.getElementById('main');
+const search = document.getElementById('search');
+let current = null, view = 'candidates', layout = 'grid', expanded = false, highlight = '', goldFilter = 'all';
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hl(text) {
+  const out = esc(text);
+  const terms = highlight.trim().split(/\s+/).filter(t => t.length > 1).map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return terms.length ? out.replace(new RegExp('(' + terms.join('|') + ')', 'gi'), '<mark>$1</mark>') : out;
+}
+
+function renderList() {
+  const f = search.value.toLowerCase();
+  qlist.innerHTML = '';
+  DATA.qids.forEach((qid, i) => {
+    const q = DATA.questions[qid] || {};
+    if (f && !qid.toLowerCase().includes(f) && !(q.question || '').toLowerCase().includes(f)) return;
+    const d = document.createElement('div');
+    d.className = 'qitem' + (current === i ? ' active' : '');
+    d.innerHTML = `<div class="qid"><span>${esc(qid)}</span><span class="counts">${DATA.candidates[qid].length} chunks</span></div><div class="qtext">${esc(q.question || '')}</div>`;
+    d.onclick = () => select(i);
+    qlist.appendChild(d);
+  });
+}
+
+function select(i) {
+  current = i;
+  location.hash = DATA.qids[i];
+  renderList();
+  renderMain();
+  main.scrollTop = 0;
+}
+
+function card(cid, posLabel, srcIds, candPos) {
+  const c = DATA.chunks[cid];
+  if (!c) return `<div class="card"><div class="head">${posLabel}<span style="color:#b00">Chunk not found in chunk files</span></div><div class="cid">${esc(cid)}</div></div>`;
+  const isSrc = srcIds.has(c.doc_id);
+  const details = [c.heading, c.type, c.tokens != null ? c.tokens + ' tok' : ''].filter(Boolean).map(esc).join(' · ');
+  return `<div class="card ${isSrc ? 'src' : ''} ${candPos ? 'cand' : ''}">
+    <div class="head">${posLabel}<span class="title">${esc(c.title)}</span>${isSrc ? '<span class="badge">gold doc</span>' : ''}${candPos ? `<span class="badge cand" title="Position in the candidate list">candidate ${candPos}</span>` : ''}</div>
+    <div class="heading">${details}${c.url ? ` · <a href="${esc(c.url)}" target="_blank">source</a>` : ''}</div>
+    <div class="cid" title="Click to copy" data-id="${esc(cid)}">${esc(cid)}</div>
+    <div class="text">${hl(c.text)}</div>
+  </div>`;
+}
+
+function header(qid, q) {
+  let html = `<h2>${esc(qid)}: ${esc(q.question || '')}</h2>
+    <div class="meta">${esc(q.category || '')} · answerable: ${esc(q.answerable || '?')}</div>`;
+  if (q.source_docs && q.source_docs.length) {
+    html += `<div class="meta"><b>Gold source document${q.source_docs.length > 1 ? 's' : ''}:</b> ` + q.source_docs.map(d =>
+      d.url ? `<a href="${esc(d.url)}" target="_blank">${esc(d.title || d.id)}</a>` : esc(d.title || d.id)).join(' · ') + `</div>`;
+  }
+  if (q.evidence && q.evidence.length) {
+    html += `<div class="evidence"><h4>Gold supporting evidence</h4>` + q.evidence.map(e =>
+      `<div class="ev"><b>${esc(e.doc)}</b> — ${esc(e.section)}<br>${esc(e.passage)}</div>`).join('') + `</div>`;
+  }
+  html += `<div class="tabs">
+      <button data-view="candidates" class="${view === 'candidates' ? 'on' : ''}">Candidate chunks</button>
+      <button data-view="gold" class="${view === 'gold' ? 'on' : ''}">Gold source doc chunks</button>
+    </div>
+    <div class="toolbar">
+      <button id="prev">◀ Prev</button><button id="next">Next ▶</button>
+      <button id="layout">${layout === 'grid' ? 'List view' : 'Grid view'}</button>
+      <button id="expand">${expanded ? 'Collapse text' : 'Expand text'}</button>
+      <input id="hl" placeholder="Highlight terms…" value="${esc(highlight)}">
+      <span style="color:#2e9e4f">▌ = from a gold source document</span>
+    </div>`;
+  return html;
+}
+
+function renderCandidates(qid, srcIds) {
+  const ids = DATA.candidates[qid];
+  const fromGold = ids.filter(id => srcIds.has((DATA.chunks[id] || {}).doc_id)).length;
+  let html = `<div class="summary">${ids.length} candidate chunks, in file order · ${fromGold} from a gold source document</div>
+    <div class="grid ${layout === 'list' ? 'list' : ''} ${expanded ? 'expanded' : ''}">`;
+  ids.forEach((cid, i) => { html += card(cid, `<span class="pos">${i + 1}</span>`, srcIds, null); });
+  return html + '</div>';
+}
+
+function renderGold(qid, q, srcIds) {
+  const docs = (q.source_docs || []).map(d => d.id);
+  if (!docs.length) return '<p>This question has no gold source document.</p>';
+  const candPos = Object.fromEntries(DATA.candidates[qid].map((id, i) => [id, i + 1]));
+  let html = `<div class="toolbar"><span>Show:</span>
+    <select id="goldf">
+      <option value="all" ${goldFilter === 'all' ? 'selected' : ''}>All chunks in the document</option>
+      <option value="in" ${goldFilter === 'in' ? 'selected' : ''}>Only candidate chunks</option>
+      <option value="out" ${goldFilter === 'out' ? 'selected' : ''}>Only chunks not in the candidate list</option>
+    </select>
+    <span style="background:#eef4ff;border:1px solid #8fb0f0;border-radius:4px;padding:0 6px">blue card = in the candidate list</span></div>`;
+  docs.forEach(doc => {
+    const ids = DATA.docChunks[doc] || [];
+    const meta = (q.source_docs || []).find(d => d.id === doc) || {};
+    const visible = ids.filter(cid => goldFilter === 'all' || (goldFilter === 'in') === Boolean(candPos[cid]));
+    html += `<div class="docblock"><h3>${esc(meta.title || doc)}</h3>
+      <div class="summary">${ids.length} chunks in this document · ${ids.filter(id => candPos[id]).length} in the candidate list · showing ${visible.length}</div>
+      <div class="grid ${layout === 'list' ? 'list' : ''} ${expanded ? 'expanded' : ''}">`;
+    if (!ids.length) html += '<p>No chunks for this document in the chunk files.</p>';
+    visible.forEach(cid => {
+      const ch = DATA.chunks[cid] || {};
+      html += card(cid, `<span class="pos" title="Position in the document">chunk ${ch.index ?? '?'}</span>`, srcIds, candPos[cid]);
+    });
+    html += `</div></div>`;
+  });
+  return html;
+}
+
+function renderMain() {
+  if (current === null) { main.innerHTML = '<p>Select a question.</p>'; return; }
+  const qid = DATA.qids[current];
+  const q = DATA.questions[qid] || {};
+  const srcIds = new Set((q.source_docs || []).map(d => d.id));
+  main.innerHTML = header(qid, q) + (view === 'gold' ? renderGold(qid, q, srcIds) : renderCandidates(qid, srcIds));
+  main.querySelectorAll('.tabs button[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; renderMain(); });
+  document.getElementById('prev').onclick = () => current > 0 && select(current - 1);
+  document.getElementById('next').onclick = () => current < DATA.qids.length - 1 && select(current + 1);
+  document.getElementById('layout').onclick = () => { layout = layout === 'grid' ? 'list' : 'grid'; renderMain(); };
+  document.getElementById('expand').onclick = () => { expanded = !expanded; renderMain(); };
+  const hlInput = document.getElementById('hl');
+  hlInput.onchange = () => { highlight = hlInput.value; renderMain(); };
+  const gf = document.getElementById('goldf');
+  if (gf) gf.onchange = () => { goldFilter = gf.value; renderMain(); };
+  main.querySelectorAll('.cid[data-id]').forEach(el => el.onclick = () => navigator.clipboard?.writeText(el.dataset.id));
+}
+
+search.oninput = renderList;
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT'].includes(e.target.tagName) || current === null) return;
+  if (e.key === 'ArrowRight' || e.key === 'j') current < DATA.qids.length - 1 && select(current + 1);
+  if (e.key === 'ArrowLeft' || e.key === 'k') current > 0 && select(current - 1);
+});
+const start = DATA.qids.indexOf(location.hash.slice(1));
+renderList();
+select(start >= 0 ? start : 0);
+</script>
+</body>
+</html>
