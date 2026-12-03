@@ -17,7 +17,7 @@ csv.field_size_limit(10**9)
 
 
 def read_csv(path):
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:  # tolerate a BOM from Excel
         yield from csv.DictReader(f)
 
 
@@ -34,31 +34,32 @@ def read_rankings(path):
             for row in read_csv(path)}
 
 
+def question_record(row):
+    """Question text, gold source documents and supporting evidence from a benchmark-format row."""
+    evidence = load_json(row.get("supporting_evidence"))
+    sources = load_json(row.get("source_documents"))
+    return {
+        "question": row["question"],
+        "category": row.get("primary_category", ""),
+        "answerable": row.get("answerable", ""),
+        "source_docs": [
+            {"id": s.get("document_id"), "title": s.get("document_title"),
+             "url": next((e.get("source_url") for e in evidence
+                          if e.get("document_id") == s.get("document_id") and e.get("source_url")), None)}
+            for s in sources
+        ],
+        "evidence": [
+            {"doc": e.get("document_title"), "section": e.get("section"),
+             "passage": e.get("supporting_passage"), "grade": e.get("relevance_grade")}
+            for e in evidence
+        ],
+    }
+
+
 def load_questions(qids=None):
-    """Question text, gold source documents and supporting evidence, keyed by question_id."""
-    questions = {}
-    for row in read_csv(QUESTIONS):
-        if qids is not None and row["question_id"] not in qids:
-            continue
-        evidence = load_json(row.get("supporting_evidence"))
-        sources = load_json(row.get("source_documents"))
-        questions[row["question_id"]] = {
-            "question": row["question"],
-            "category": row.get("primary_category", ""),
-            "answerable": row.get("answerable", ""),
-            "source_docs": [
-                {"id": s.get("document_id"), "title": s.get("document_title"),
-                 "url": next((e.get("source_url") for e in evidence
-                              if e.get("document_id") == s.get("document_id") and e.get("source_url")), None)}
-                for s in sources
-            ],
-            "evidence": [
-                {"doc": e.get("document_title"), "section": e.get("section"),
-                 "passage": e.get("supporting_passage"), "grade": e.get("relevance_grade")}
-                for e in evidence
-            ],
-        }
-    return questions
+    """Benchmark questions keyed by question_id."""
+    return {row["question_id"]: question_record(row) for row in read_csv(QUESTIONS)
+            if qids is None or row["question_id"] in qids}
 
 
 def load_grades(qids=None):
