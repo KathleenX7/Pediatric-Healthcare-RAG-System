@@ -1,0 +1,71 @@
+# Chunk Viewer
+
+Browser viewers for inspecting retrieval results: which chunks each run returned for a question, how they were graded, and how they compare with the gold evidence.
+
+Each viewer is a single standalone HTML file with its data embedded. No server or install is needed. The viewers are generated into `output/`, which isn't tracked in git, so build them before opening them the first time (see [Building](#building)).
+
+## Viewers
+
+| File | Shows | Built by |
+|---|---|---|
+| `output/review_viewer.html` | Every judged chunk per question (`pooled_review.csv`), 11–37 per question, marked with its pooled top-10 rank | `build_review_viewer.py` |
+| `output/gemma_viewer.html` | The Gemma BM25 / dense / hybrid runs and the pooled top 10, for the 150 questions in `Eval_Questions/gemma_only/` | `build_gemma_viewer.py` |
+
+The files in `templates/` are page layouts with a `__DATA__` placeholder. Don't open them directly; they show a blank page. `common.py` holds the loading code both build scripts share.
+
+## Opening a viewer
+
+```bash
+open Chunk_Viewer/output/review_viewer.html
+```
+
+Or double-click the file in Finder. VS Code opens HTML as source, so use **Reveal in Finder** from the Explorer sidebar.
+
+To jump to a question, add its ID to the end of the address: `review_viewer.html#Q007`.
+
+## What's on each page
+
+Both viewers share the same layout:
+
+- **Sidebar:** every question, filterable by ID or text. ←/→ (or `k`/`j`) move between questions.
+- **Header:** the question, its category, a link to the gold source document(s), and the gold supporting evidence from `questions_benchmark_300.csv`.
+- **Chunk cards:** document title, section headings, chunk type, token count, source link and full text. Click a chunk ID to copy it.
+- **Grade badge:** `reviewed_relevance` from `pooled_review.csv`: **2** direct (green), **1** partial (yellow), **0** irrelevant (grey). Hover to see `suggested_relevance`.
+- **Gold doc:** a green left edge and badge mean the chunk comes from one of the question's gold source documents. This only means the document matches, not that the chunk answers the question.
+- **Tools:** grid / list layout, expand full text, and highlight terms across all chunks.
+
+Extras per viewer:
+
+- **Review viewer:** each card shows its pooled top-10 rank, or "not top 10" (top-10 cards are blue). You can sort by grade, by rank or by the blind file order, and filter by grade or by in / out of the top 10.
+- **Gemma viewer:** tabs switch between runs. Each card lists the chunk's rank in the other runs. It also shows each run's overall metrics and per-question nDCG@10 (same formula as `Qdrant/score_experiments.py`). There are two more tabs:
+  - **Compare side by side:** the runs as columns. Hover a chunk to outline it in the other columns.
+  - **Gold source doc chunks:** every chunk of the gold document(s) in order, with a filter for relevant chunks a run missed.
+
+## Building
+
+Build once before first use, and again after the questions, rankings, grades or chunks change (then refresh the browser tab). Run from the repo root:
+
+```bash
+python3 Chunk_Viewer/build_review_viewer.py
+python3 Chunk_Viewer/build_gemma_viewer.py
+```
+
+`build_gemma_viewer.py` picks up every `<model>_<strategy>_top10.csv` in its folder as a tab. To build it for another results folder:
+
+```bash
+python3 Chunk_Viewer/build_gemma_viewer.py --runs-dir Eval_Questions/<folder> --out Chunk_Viewer/output/<name>.html
+```
+
+Only the standard library is needed (Python 3.9+).
+
+### Inputs
+
+| File | Used for |
+|---|---|
+| `Eval_Questions/questions_benchmark_300.csv` | Question text, category, gold source documents and evidence |
+| `Eval_Questions/pooled_top10.csv` | Fused top-10 rankings (rank badges and the gemma viewer's pooled tab) |
+| `Eval_Questions/pooled_review.csv` | Relevance grades (and the chunk list for the review viewer) |
+| `Eval_Questions/gemma_only/*_top10.csv`, `experiment_metrics.csv` | Gemma run rankings and metrics |
+| `Chunks/chunks_cps.jsonl`, `Chunks/chunks_hc.jsonl` | Chunk text and metadata |
+
+Chunks are matched by `chunk_id`. If the chunks are regenerated with a different chunker version or config, their IDs change, so the rankings and grades must be regenerated with them.
