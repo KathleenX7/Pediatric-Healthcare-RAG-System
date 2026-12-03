@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pediatric-chunking"
+version = "0.5.0"
+description = "Source-traceable chunking of normalized Health Canada documents"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.8,<3", "transformers>=4.45,<5", "pysbd>=0.3.4,<0.4"]
+
+[project.scripts]
+pediatric-chunking = "pediatric_chunking.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["pediatric_chunking*"]

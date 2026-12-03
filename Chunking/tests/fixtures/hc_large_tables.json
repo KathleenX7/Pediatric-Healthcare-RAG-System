@@ -1,0 +1,170 @@
+[
+  {
+    "source_url": "https://www.canada.ca/en/health-canada/services/publications/science-research-data/cancer-young-people-canada-surveillance-2017.html",
+    "source_doc_id": "hc_pediatric:cancer-young-people-canada-surveillance-2017:1c05c9e1",
+    "source_document_version": "461eaabd7bfe784afb4be039afe81f007ab54a68242b6dee97baeb9cd509a1dd",
+    "section_id": "s31",
+    "heading_path": [
+      "Cancer in Young People in Canada: A Report from the Enhanced Childhood Cancer Surveillance System",
+      "Results",
+      "Time to diagnosis and treatment"
+    ],
+    "block_index": 2,
+    "block": {
+      "type": "table",
+      "caption": "Table 5: Median diagnostic and treatment intervals (25-75% percentiles) in days by sociodemographics and cancer type among children aged 0 to 14 years, diagnosed in 2001-2006, Canada*",
+      "footnotes": [
+        "Footnote 1: Ontario was excluded due to differences in data collection.",
+        "Footnote 2: Kruskal-Wallis test at .05 significance level.",
+        "Footnote 3: Due to low case counts, values for some diagnoses have to be interpreted with caution."
+      ],
+      "text": "|  | Diagnostic interval: number of days elapsed from date of first health care contact to date of definitive diagnosis Median | Diagnostic interval: number of days elapsed from date of first health care contact to date of definitive diagnosis 25-75% Percentiles | Diagnostic interval: number of days elapsed from date of first health care contact to date of definitive diagnosis P-value** | Treatment interval: number of days elapsed from date of definitive diagnosis to the start date of anti-cancer therapy Median | Treatment interval: number of days elapsed from date of definitive diagnosis to the start date of anti-cancer therapy 25-75% Percentiles | Treatment interval: number of days elapsed from date of definitive diagnosis to the start date of anti-cancer therapy P-value** | Diagnostic and treatment interval: number of days elapsed from date of first health care contact to start date of anti-cancer therapy Median | Diagnostic and treatment interval: number of days elapsed from date of first health care contact to start date of anti-cancer therapy 25-75% Percentiles | Diagnostic and treatment interval: number of days elapsed from date of first health care contact to start date of anti-cancer therapy P-value** |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Overall | 8.0 | 3.0-27.0 |  | 1.0 | 0.0-4.0 |  | 12.0 | 4.0-34.0 |  |\n| Sex |  |  |  |  |  |  |  |  |  |\n| Male | 7.0 | 2.0-25.0 | 0.09 | 1.0 | 0.0-4.0 | 0.69 | 10.0 | 4.0-32.0 | 0.04 |\n| Female | 8.0 | 3.0-29.0 |  | 1.0 | 0.0-4.0 |  | 13.0 | 5.0-35.0 |  |\n| Age at diagnosis (in years) |  |  |  |  |  |  |  |  |  |\n| <1 | 8.0 | 3.0‒19.0 | <0.01 | 0.0 | 0.0‒4.0 | <0.01 | 10.0 | 4.0‒26.0 | <0.01 |\n| 1-4 | 7.0 | 2.0‒22.0 |  | 1.0 | 0.0‒3.0 |  | 9.0 | 4.0‒26.5 |  |\n| 5-9 | 7.0 | 2.0‒25.0 |  | 0.0 | 0.0‒4.0 |  | 10.0 | 4.0‒35.0 |  |\n| 10-14 | 10.0 | 3.0‒38.0 |  | 1.0 | 0.0‒8.0 |  | 17.0 | 6.0‒48.0 |  |\n| Region of Residence* |  |  |  |  |  |  |  |  |  |\n| Atlantic | 9.0 | 3.0‒ 36.0 | 0.23 | 1.0 | 0.0‒ 4.0 | 0.78 | 14.0 | 5.0‒ 41.0 | 0.07 |\n| Quebec | 8.0 | 3.0‒ 27.0 |  | 1.0 | 0.0‒ 4.0 |  | 11.0 | 5.0‒ 33.0 |  |\n| Prairies | 7.0 | 3.0‒ 22.0 |  | 1.0 | 0.0‒ 4.0 |  | 10.0 | 4.0‒ 30.0 |  |\n| British Columbia | 8.0 | 2.0‒ 31.0 |  | 0.0 | 0.0‒ 5.0 |  | 13.0 | 4.0‒ 36.0 |  |\n| Territories*** | 10.0 | 4.0‒ 19.0 |  | 0.0 | 0.0‒ 7.0 |  | 17.0 | 8.0‒ 46.0 |  |\n| Diagnosis |  |  |  |  |  |  |  |  |  |\n| I Leukemias, myeloproliferative diseases, and myelodysplastic diseases | 3.0 | 1.0‒11.0 | <0.01 | 1.0 | 0.0‒3.0 | <0.01 | 5.0 | 3.0‒14.0 | <0.01 |\n| II Lymphomas and reticuloendothelial neoplasms | 14.0 | 5.0‒42.5 |  | 4.0 | 0.0‒13.0 |  | 22.0 | 9.0‒53.5 |  |\n| III CNS and miscellaneous intracranial and intraspinal neoplasms | 10.0 | 3.0‒37.0 |  | 0.0 | 0.0‒0.0 |  | 12.0 | 4.0‒42.0 |  |\n| IV Neuroblastoma and other peripheral nervous cell tumours | 14.0 | 6.0‒32.0 |  | 0.0 | 0.0‒6.0 |  | 18.0 | 10.0‒36.0 |  |\n| V Renal tumours | 9.0 | 5.0‒23.0 |  | 0.0 | 0.0‒1.0 |  | 10.0 | 5.0‒24.0 |  |\n| VI Retinoblastoma | 7.0 | 4.0‒13.0 |  | 0.0 | 0.0‒2.0 |  | 8.0 | 5.0‒14.0 |  |\n| VII Hepatic tumours | 7.0 | 3.0‒11.0 |  | 4.0 | 0.0‒7.0 |  | 12.0 | 8.0‒24.0 |  |\n| VIII Malignant bone tumours | 21.0 | 8.0‒51.0 |  | 8.0 | 4.0‒14.0 |  | 33.0 | 16.0‒59.0 |  |\n| IX Soft tissue and other extraosseous sarcomas | 17.0 | 5.0‒43.0 |  | 4.0 | 0.0‒11.0 |  | 23.0 | 10.0‒49.0 |  |\n| X Germ cell tumours, trophoblastic tumours, and neoplasms of gonads | 13.5 | 5.0‒38.5 |  | 0.0 | 0.0‒2.5 |  | 15.0 | 6.0‒38.5 |  |\n| XI Other malignant epithelial neoplasms and malignant melanomas | 54.5 | 12.0‒133.0 |  | 0.0 | 0.0‒8.0 |  | 68.0 | 21.0‒138.0 |  |\n| XII Other and unspecified malignant neoplasms | 41.0 | 13.5‒77.0 |  | 0.5 | 0.0‒8.0 |  | 43.0 | 20.5‒102.0 |  |"
+    },
+    "layout": {
+      "block_index": 2,
+      "column_groups": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          0,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          7,
+          8,
+          9
+        ]
+      ]
+    }
+  },
+  {
+    "source_url": "https://www.canada.ca/en/health-canada/services/food-nutrition/legislation-guidelines/guidance-documents/infant-formula-human-milk-fortifier/guide-preparation-infant-formula-human-milk-fortifier-premarket-submissions.html",
+    "source_doc_id": "hc_pediatric:guide-preparation-infant-formula-human-milk-fortifier-premarket-submissions:49ca00a1",
+    "source_document_version": "921eb0f87096ee24e9ba6b551f3924c44175e5d6350a86b47b3cbfbd005fb5e3",
+    "section_id": "s47",
+    "heading_path": [
+      "Guide for the preparation of infant formula and human milk fortifier premarket submissions",
+      "Appendix 7. Suggested template for stability data, infant formula"
+    ],
+    "block_index": 0,
+    "block": {
+      "type": "table",
+      "caption": null,
+      "text": "| PRODUCT NAME: | PRODUCT NAME: | PRODUCT NAME: | PRODUCT NAME: | PRODUCT NAME: | Research or Commercial Batch: | Research or Commercial Batch: | Research or Commercial Batch: | Research or Commercial Batch: | Research or Commercial Batch: | Research or Commercial Batch: | Temperature: | Temperature: | Temperature: | Temperature: | Temperature: | Temperature: | Temperature: | Temperature: | Temperature: | Temperature: |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| Other product name (if applicable): | Other product name (if applicable): | Other product name (if applicable): | Other product name (if applicable): | Other product name (if applicable): | Batch Number: | Batch Number: | Batch Number: | Batch Number: | Batch Number: | Batch Number: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: | Proposed Shelf Life: |\n| Packaging Type: |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n|  |  |  | 0 month (initial time point) | 0 month (initial time point) | 0 month (initial time point) | 0 month (initial time point) | 0 month (initial time point) | 0 month (initial time point) | X month (middle time point) | X month (middle time point) | X month (middle time point) | X month (middle time point) | X month (middle time point) | X month (middle time point) | X month (final time point) | X month (final time point) | X month (final time point) | X month (final time point) | X month (final time point) | X month (final time point) |\n|  | Label Claim | Label Claim | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points | Data Points |\n| Nutrients (unit) | per 100 ml | per 100 kcal | per 100 kcal | AVERAGE | % Label Claim | per 100 kcal | AVERAGE | % Label Claim | per 100 kcal | AVERAGE | % Label Claim | per 100 kcal | AVERAGE | % Label Claim | per 100 kcal | AVERAGE | % Label Claim | per 100 kcal | AVERAGE | % Label Claim |\n| Energy (kcal) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Protein (g) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Total carbohydrate (g) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Total Fat (g) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Linoleic acid (LA) (mg, % fat) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Alpha-linolenic acid (ALA) (mg, % fat) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Arachidonic acid (ARA) (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Docosahexaenoic acid (DHA) (mg, % fat) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Carnitine (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Taurine (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Nucleotides (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Choline (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Inositol (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin A (IU) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin D (IU) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin E (IU) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin K (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin B1 - Thiamin (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin B2 - Riboflavin (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin B3 - Niacin (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin B5 - Pantothenic acid (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin B6 - Pyridoxin (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin B12 - Cobalamin (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Folic acid (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Biotin (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Vitamin C (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Calcium (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Phosphorus (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Magnesium (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Iron (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Zinc (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Manganese (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Copper (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Iodine (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Sodium (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Potassium (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Chloride (mg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |\n| Selenium (mcg) |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |"
+    },
+    "layout": {
+      "block_index": 0,
+      "column_groups": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        [
+          0,
+          1,
+          2,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        [
+          0,
+          1,
+          2,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ]
+      ],
+      "header_lines": 7,
+      "subgroup_rows": []
+    }
+  },
+  {
+    "source_url": "https://www.canada.ca/en/health-canada/services/publications/healthy-living/youth-smoking-survey-2012-2013-supplementary-tables.html",
+    "source_doc_id": "hc_pediatric:youth-smoking-survey-2012-2013-supplementary-tables:d9f2e978",
+    "source_document_version": "81013daba0b13e55ea52c284bdf0dec99fe9c01554ab565339f27aa14ad52046",
+    "section_id": "s0",
+    "heading_path": [
+      "Youth Smoking Survey 2012-2013 – supplementary tables"
+    ],
+    "block_index": 15,
+    "block": {
+      "type": "table",
+      "caption": "Table 13. Last twelve month use and mean age at first use of alcohol and other drugs, by grouped grades, grades 7-12, Canada [1], 2012-2013",
+      "footnotes": [
+        "Icon Asterisk: Moderate sampling variability, interpret with caution.",
+        "Icon Ban-circle: Note that this number should not be rounded up.",
+        "Table 13 Footnote 1: Participation to the 2012-2013 YSS was declined by the province of Manitoba. Based on the comparative analysis conducted using 2010-2011 survey data, there were no statistically significant differences in national estimates with and without Manitoba.",
+        "Table 13 Footnote 2: Secondary I-III in Quebec.",
+        "Table 13 Footnote 3: Secondary IV-V in Quebec.",
+        "Table 13 Footnote 4: Five or more drinks on one occasion.",
+        "Table 13 Footnote 5: Any 5 illicit drugs include at least one of the following: Amphetamines (speed, ice, meth); MDMA (ecstasy, E, X); Hallucinogens (LSD or acid, PCP, magic mushrooms, mesc) and Salvia (Divine Sage, Magic Mint, Sally D); Heroin (smack, H, junk, crank); Cocaine (coke, crack, blow, snow).",
+        "Table 13 Footnote 6: Any 6 illicit drugs include at least one of the following: Marijuana; Amphetamines (speed, ice, meth); MDMA (ecstasy, E, X); Hallucinogens (LSD or acid, PCP, magic mushrooms, mesc) and Salvia (Divine Sage, Magic Mint, Sally D); Heroin (smack, H, junk, crank); Cocaine (coke, crack, blow, snow).",
+        "Table 13 Footnote 7: Psychoactive pharmaceutical drugs used to get high include at least one of the following: Tranquillizers or Sedatives (tranqs, downers); Stimulants (uppers, bennies) or ADHD treatment; Pain Relievers (such as Percocet®, Percodan®, Demerol®, or any pain reliever with codeine)."
+      ],
+      "text": "|  | Grades 7-9[2] (%) | Grades 7-9[2] Mean age | Grades 10-12[3] (%) | Grades 10-12[3] Mean age | Total (%) | Total Mean age |\n| --- | --- | --- | --- | --- | --- | --- |\n| Alcohol |  |  |  |  |  |  |\n| Alcohol | 21.7 [19.6-23.8] | 12.0 [11.9-12.1] | 59.8 [55.8-63.7] | 13.6 [13.5-13.7] | 40.9 [38.1-43.7] | 13.1 [13.1-13.2] |\n| Binge drinking [4] | 12.1 [10.7-13.5] | 13.0 [12.9-13.1] | 46.2 [42.3-50.1] | 14.7 [14.6-14.8] | 29.2 [26.8-31.7] | 14.3 [14.3-14.4] |\n| Energy drinks/alcohol | 19.6 [18.2-21.0] | N/A | 28.9 [27.1-30.8] | N/A | 24.3 [22.9-25.7] | N/A |\n| Illicit and other drugs |  |  |  |  |  |  |\n| Marijuana | 8.8 [7.5-10.0] | 12.6 [12.4-12.7] | 29.7 [26.8-32.7] | 14.3 [14.2-14.4] | 19.3 [17.5-21.1] | 14.0 [13.9-14.0] |\n| Amphetamines | 1.2 [0.8-1.5] | 13.0 [12.8-13.2] | 2.6 [2.2-2.9] | 14.1 [13.8-14.3] | 1.9 [1.6-2.1] | 13.7 [13.5-13.9] |\n| MDMA (Ecstasy) | 0.9 [0.7-1.1] | 13.0 [12.8-13.2] | 4.3 [3.4-5.2] | 14.7 [14.5-14.9] | 2.6 [2.1-3.1] | 14.4 [14.1-14.6] |\n| Hallucinogens | 1.0 [0.8-1.3] | 13.1 [12.9-13.2] | 4.4 [3.2-5.6] | 14.8 [14.6-15.0] | 2.7 [2.1-3.4] | 14.5 [14.2-14.7] |\n| Heroin | 0.4 [0.3-0.5] | 12.3 [12.1-12.6] | 0.9 [0.8-1.0] | 12.7 [12.5-13.0] | 0.6 [0.5-0.7] | 12.6 [12.4-12.8] |\n| Cocaine | 0.8 [0.6-1.1] | 12.7 [12.3-13.1] | 2.9 [2.3-3.4] | 14.6 [14.4-14.8] | 1.8 [1.5-2.2] | 14.1 [13.9-14.4] |\n| Synthetic Marijuana | 1.0 [0.8-1.2] | 12.7 [12.5-12.9] | 1.9 [1.5-2.2] | 14.1 [13.8-14.4] | 1.4 [1.2-1.7] | 13.6 [13.3-13.8] |\n| BZP/TFMPP | 0.3 [0.2-0.4] | 12.3 [11.9-12.7] | 0.7 [0.5-0.9] | 12.7 [12.3-13.1] | 0.5 [0.4-0.6] | 12.6 [12.3-12.8] |\n| Bath Salt | 0.4 [0.3-0.5] | 12.0 [11.8-12.3] | 0.9 [0.7-1.1] | 12.8 [12.5-13.2] | 0.6 [0.5-0.8] | 12.6 [12.3-12.8] |\n| Glue / Gas | 0.8 [0.7-1.0] | 12.0 [11.8-12.3] | 1.0 [0.8-1.2] | 12.8 [12.6-13.0] | 0.9 [0.8-1.0] | 12.5 [12.3-12.7] |\n| Salvia | 0.7 [0.5-0.9] | 13.0 [12.7-13.4] | 3.2 [2.4-4.0] | 14.8 [14.6-15.0] | 2.0 [1.5-2.4] | 14.5 [14.3-14.7] |\n| Any 5 illicit drugs [5] | 2.5 [2.0-2.9] | N/A | 8.7 [7.0-10.3] | N/A | 5.6 [4.7-6.5] | N/A |\n| Any 6 illicit drugs [6] | 9.5 [8.1-10.9] | N/A | 31.5 [28.5-34.4] | N/A | 20.6 [18.8-22.5] | N/A |\n| Medication to get high |  |  |  |  |  |  |\n| Tranquillizers | 0.4 [0.3-0.6] | 12.2 [11.8-12.6] | 1.8 [1.3-2.3] | 14.1 [13.6-14.5] | 1.1 [0.9-1.4] | 13.7 [13.2-14.1] |\n| Stimulants | 1.2 [0.9-1.6] | 12.6 [12.4-12.9] | 2.5 [1.9-3.1] | 14.2 [13.9-14.5] | 1.8 [1.5-2.2] | 13.7 [13.5-14.0] |\n| Pain Relievers | 1.5 [1.2-1.8] | 12.3 [12.2-12.5] | 4.0 [3.3-4.8] | 14.2 [14.0-14.4] | 2.8 [2.3-3.2] | 13.7 [13.5-13.9] |\n| Pharmaceuticals [7] | 2.4 [2.0-2.9] | N/A | 5.6 [4.6-6.5] | N/A | 4.0 [3.5-4.5] | N/A |\n| Sleeping Medicine | 1.2 [1.0-1.4] | 12.4 [12.3-12.5] | 2.9 [2.2-3.5] | 14.1 [13.9-14.4] | 2.0 [1.7-2.4] | 13.5 [13.3-13.7] |\n| Dextromethorphan | 2.2 [1.9-2.5] | 11.8 [11.7-11.9] | 4.1 [3.6-4.7] | 13.1 [13.0-13.3] | 3.2 [2.9-3.4] | 12.6 [12.5-12.8] |"
+    },
+    "layout": {
+      "block_index": 15,
+      "footnotes": "referenced",
+      "always_footnote_indices": [
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "source_url": "https://www.canada.ca/en/health-canada/services/publications/healthy-living/youth-smoking-survey-2012-2013-supplementary-tables.html",
+    "source_doc_id": "hc_pediatric:youth-smoking-survey-2012-2013-supplementary-tables:d9f2e978",
+    "source_document_version": "81013daba0b13e55ea52c284bdf0dec99fe9c01554ab565339f27aa14ad52046",
+    "section_id": "s0",
+    "heading_path": [
+      "Youth Smoking Survey 2012-2013 – supplementary tables"
+    ],
+    "block_index": 16,
+    "block": {
+      "type": "table",
+      "caption": "Table 14. Last twelve month use and mean age at first use of alcohol and other drugs, by sex, grades 7-12 [1], Canada [2], 2012-2013",
+      "footnotes": [
+        "Icon Asterisk: Moderate sampling variability, interpret with caution.",
+        "Icon Ban-circle: Note that this number should not be rounded up.",
+        "Table 14 Footnote 1: Secondary I-V in Quebec.",
+        "Table 14 Footnote 2: Participation to the 2012-2013 YSS was declined by the province of Manitoba. Based on the comparative analysis conducted using 2010-2011 survey data, there were no statistically significant differences in national estimates with and without Manitoba.",
+        "Table 14 Footnote 3: Five or more drinks on one occasion.",
+        "Table 14 Footnote 4: Any 5 illicit drugs include at least one of the following: Amphetamines (speed, ice, meth); MDMA (ecstasy, E, X); Hallucinogens (LSD or acid, PCP, magic mushrooms, mesc) and Salvia (Divine Sage, Magic Mint, Sally D); Heroin (smack, H, junk, crank); Cocaine (coke, crack, blow, snow).",
+        "Table 14 Footnote 5: Any 6 illicit drugs include at least one of the following: Marijuana; Amphetamines (speed, ice, meth); MDMA (ecstasy, E, X); Hallucinogens (LSD or acid, PCP, magic mushrooms, mesc) and Salvia (Divine Sage, Magic Mint, Sally D); Heroin (smack, H, junk, crank); Cocaine (coke, crack, blow, snow).",
+        "Table 14 Footnote 6: Psychoactive pharmaceutical drugs used to get high include at least one of the following: Tranquillizers or Sedatives (tranqs, downers); Stimulants (uppers, bennies) or ADHD treatment; Pain Relievers (such as Percocet®, Percodan®, Demerol®, or any pain reliever with codeine)."
+      ],
+      "text": "|  | Male (%) | Male Mean age | Female (%) | Female Mean age | Total (%) | Total Mean age |\n| --- | --- | --- | --- | --- | --- | --- |\n| Alcohol |  |  |  |  |  |  |\n| Alcohol | 41.4 [38.7-44.1] | 12.9 [12.8-13.0] | 40.4 [37.5-43.4] | 13.4 [13.3-13.5] | 40.9 [38.1-43.7] | 13.1 [13.1-13.2] |\n| Binge drinking [3] | 30.2 [27.8-32.7] | 14.2 [14.1-14.3] | 28.2 [25.6-30.7] | 14.5 [14.4-14.6] | 29.2 [26.8-31.7] | 14.3 [14.3-14.4] |\n| Energy drinks/alcohol | 25.3 [23.9-26.7] | N/A | 23.3 [21.7-24.9] | N/A | 24.3 [22.9-25.7] | N/A |\n| Illicit and other drugs |  |  |  |  |  |  |\n| Marijuana | 21.2 [19.1-23.2] | 13.7 [13.6-13.8] | 17.4 [15.7-19.1] | 14.2 [14.1-14.3] | 19.3 [17.5-21.1] | 14.0 [13.9-14.0] |\n| Amphetamines | 2.4 [2.0-2.7] | 13.6 [13.3-13.9] | 1.3 [1.0-1.7] | 13.8 [13.6-14.1] | 1.9 [1.6-2.1] | 13.7 [13.5-13.9] |\n| MDMA (Ecstasy) | 2.9 [2.3-3.5] | 14.2 [13.9-14.4] | 2.3 [1.9-2.8] | 14.6 [14.3-14.9] | 2.6 [2.1-3.1] | 14.4 [14.1-14.6] |\n| Hallucinogens | 3.5 [2.6-4.5] | 14.4 [14.2-14.7] | 1.9 [1.5-2.3] | 14.5 [14.2-14.8] | 2.7 [2.1-3.4] | 14.5 [14.2-14.7] |\n| Heroin | 0.9 [0.8-1.1] | 12.6 [12.4-12.8] | 0.3 [0.2-0.4] | 12.7 [12.3-13.0] | 0.6 [0.5-0.7] | 12.6 [12.4-12.8] |\n| Cocaine | 2.4 [2.0-2.8] | 14.1 [13.8-14.3] | 1.3 [1.0-1.6] | 14.2 [13.9-14.6] | 1.8 [1.5-2.2] | 14.1 [13.9-14.4] |\n| Synthetic Marijuana | 1.8 [1.4-2.1] | 13.4 [13.1-13.7] | 1.1 [1.0-1.3] | 13.8 [13.5-14.1] | 1.4 [1.2-1.7] | 13.6 [13.3-13.8] |\n| BZP/TFMPP | 0.7 [0.5-0.9] | 12.6 [12.3-13.0] | 0.3 [0.1-0.4] | 12.4 [12.0-12.9] | 0.5 [0.4-0.6] | 12.6 [12.3-12.8] |\n| Bath Salt | 1.0 [0.8-1.1] | 12.7 [12.4-12.9] | 0.3 [0.2-0.5] | 12.3 [11.9-12.7] | 0.6 [0.5-0.8] | 12.6 [12.3-12.8] |\n| Glue / Gas | 1.1 [0.9-1.4] | 12.4 [12.2-12.7] | 0.7 [0.5-0.9] | 12.6 [12.4-12.8] | 0.9 [0.8-1.0] | 12.5 [12.3-12.7] |\n| Salvia | 2.7 [2.2-3.3] | 14.4 [14.2-14.6] | 1.2 [0.9-1.5] | 14.7 [14.4-15.0] | 2.0 [1.5-2.4] | 14.5 [14.3-14.7] |\n| Any 5 illicit drugs [4] | 6.9 [5.7-8.1] | N/A | 4.3 [3.5-5.0] | N/A | 5.6 [4.7-6.5] | N/A |\n| Any 6 illicit drugs [5] | 22.8 [20.7-24.9] | N/A | 18.4 [16.6-20.2] | N/A | 20.6 [18.8-22.5] | N/A |\n| Medication to get high |  |  |  |  |  |  |\n| Tranquillizers | 1.3 [1.0-1.6] | 13.4 [13.0-13.8] | 1.0 [0.6-1.3] | 14.1 [13.4-14.7] | 1.1 [0.9-1.4] | 13.7 [13.2-14.1] |\n| Stimulants | 1.9 [1.5-2.4] | 13.5 [13.2-13.9] | 1.7 [1.4-2.1] | 13.9 [13.7-14.2] | 1.8 [1.5-2.2] | 13.7 [13.5-14.0] |\n| Pain Relievers | 2.5 [2.1-3.0] | 13.5 [13.3-13.8] | 3.0 [2.5-3.6] | 13.8 [13.6-14.0] | 2.8 [2.3-3.2] | 13.7 [13.5-13.9] |\n| Pharmaceuticals [6] | 3.7 [3.1-4.3] | N/A | 4.3 [3.7-4.8] | N/A | 4.0 [3.5-4.5] | N/A |\n| Sleeping Medicine | 1.8 [1.4-2.2] | 13.2 [12.9-13.5] | 2.3 [1.9-2.7] | 13.9 [13.7-14.1] | 2.0 [1.7-2.4] | 13.5 [13.3-13.7] |\n| Dextromethorphan | 3.0 [2.7-3.4] | 12.7 [12.5-12.9] | 3.3 [2.9-3.7] | 12.5 [12.4-12.7] | 3.2 [2.9-3.4] | 12.6 [12.5-12.8] |"
+    },
+    "layout": {
+      "block_index": 16,
+      "footnotes": "referenced",
+      "always_footnote_indices": [
+        0,
+        1
+      ]
+    }
+  }
+]
