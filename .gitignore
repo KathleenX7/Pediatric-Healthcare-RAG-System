@@ -56,6 +56,3 @@ qdrant_storage/
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Chunk viewer (generated; rebuild with Chunk_Viewer/build_*.py)
-Chunk_Viewer/output/
