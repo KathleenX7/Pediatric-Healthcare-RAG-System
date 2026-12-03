@@ -1,6 +1,6 @@
 """Chunk normalized documents without fetching their original source pages."""
 
-__version__ = "0.2.2"
+__version__ = "0.5.0"
 
 
 def chunk_document(document, config, tokenizer):

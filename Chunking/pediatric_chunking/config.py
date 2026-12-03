@@ -34,6 +34,7 @@ class Config(BaseModel):
     min_tokens_warning: int = 80
     source_allowlist: list[str] = Field(default_factory=lambda: ["HC_PEDIATRIC"])
     include_archived: bool = False
+    include_pdf_tables: bool = True
     model_lock: str = "Chunking/configs/model.lock.json"
     context_rules: str = "Chunking/configs/context_rules.json"
     cache_dir: str = "data/models"

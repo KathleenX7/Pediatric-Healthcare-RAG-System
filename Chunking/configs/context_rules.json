@@ -28,7 +28,8 @@
             ]
           ]
         }
-      ]
+      ],
+      "target_sha256": "0ee2484a41dbc7aae8c1c75b58ab6aa7fcf64d28f464284ac5e8d7cb5d3662ac"
     },
     {
       "doc_id": "hc_pediatric:guide-preparation-infant-formula-human-milk-fortifier-premarket-submissions:49ca00a1",
@@ -75,7 +76,8 @@
           "header_lines": 7,
           "subgroup_rows": []
         }
-      ]
+      ],
+      "target_sha256": "e31f4055427387966838d42c342ccc4cbc594a61844df8c3edefa81f78320544"
     },
     {
       "doc_id": "hc_pediatric:youth-smoking-survey-2012-2013-supplementary-tables:d9f2e978",
@@ -98,7 +100,46 @@
             1
           ]
         }
-      ]
+      ],
+      "target_sha256": "8d3478306c6bf6af0ff8a095edd98274f4fa5da7d43a142a98bce0de184855e2"
+    },
+    {
+      "doc_id": "cps_documents:selective-serotonin:9e7db285",
+      "document_version": "ec66bd5c9325819700542ff6c4c57d7ec11249e46d563b671cfcec503e94992e",
+      "section_id": "s3",
+      "table_layouts": [
+        {
+          "block_index": 4,
+          "column_groups": [
+            [
+              0,
+              1,
+              2,
+              3,
+              4
+            ],
+            [
+              0,
+              1,
+              2,
+              3,
+              5
+            ],
+            [
+              0,
+              1,
+              2,
+              3,
+              6
+            ]
+          ],
+          "subgroup_rows": [],
+          "footer_rows": [
+            7
+          ]
+        }
+      ],
+      "target_sha256": "ac5862e96e0fdc7374d4f60089f8e373efa7ce9b4bf972a7592d96ddc5450ab1"
     }
   ]
 }

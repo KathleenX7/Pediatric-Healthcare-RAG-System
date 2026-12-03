@@ -25,9 +25,12 @@ ARTIFACTS = ["chunks.jsonl", "documents.jsonl", "issues.jsonl", "audit.json", "p
 
 
 def summary(report):
+    coverage_label = "Included-text coverage" if report.get("excluded_pdf_tables") else "Source coverage"
     return (f"Documents: {report['documents']} | Chunks: {report['chunks']} | "
             f"Index eligible: {report['index_eligible_chunks']} | "
-            f"Source coverage: {report['source_coverage']:.2%} | "
+            f"{coverage_label}: {report['source_coverage']:.2%} | "
+            + (f"Excluded PDF tables: {report['excluded_pdf_tables']} | Full-source coverage: {report['full_source_coverage']:.2%} | "
+               if report.get("excluded_pdf_tables") else "") +
             f"Maximum tokens: {report['tokens']['max']} | Audit errors: {len(report['errors'])}")
 
 

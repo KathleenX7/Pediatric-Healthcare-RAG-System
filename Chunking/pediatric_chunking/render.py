@@ -14,6 +14,7 @@ class Unit:
     flags: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     table_columns: list | None = None
+    table_group_key: str | None = None
 
 
 def evidence(document, spans):

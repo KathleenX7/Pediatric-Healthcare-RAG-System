@@ -1,8 +1,9 @@
 """Reviewed table projections built only from exact source-cell substrings.
 
-Default tables still use whole rows. A version-bound layout explicitly names
-coherent column groups (each retains the row key), multiline headers, and/or a
-reliable numbered-footnote mapping. No header/value text is summarized.
+Default tables first use whole rows. A reviewed layout explicitly names coherent
+column groups (each retains the row key), multiline headers, and/or a reliable
+numbered-footnote mapping. Simple automatically inferred numeric projections use
+the same source-cell machinery. No header/value text is summarized.
 """
 
 import re
@@ -23,7 +24,8 @@ def pipe_positions(line):
     return positions
 
 
-def layout_fragments(document, unit, body, lines, fits, layout):
+def layout_fragments(document, unit, body, lines, fits, layout, notes=None):
+    notes = ["reviewed_table_layout"] if notes is None else notes
     positions = [pipe_positions(line) for line in lines]
     width = len(positions[0]) - 1
     groups = layout.column_groups or [list(range(width))]
@@ -38,6 +40,11 @@ def layout_fragments(document, unit, body, lines, fits, layout):
         row < 0 or row >= len(lines) - layout.header_lines for row in layout.subgroup_rows
     ):
         raise ValueError("table subgroup_rows must be valid data-row indices")
+    footers = set(layout.footer_rows)
+    row_count = len(lines) - 2
+    if footers and (sorted(footers) != list(range(min(footers), row_count))
+                    or min(footers) < layout.header_lines - 2):
+        raise ValueError("table footer_rows must be a contiguous suffix of data rows")
 
     offsets, offset = [], body.char_start
     for line in lines:
@@ -60,6 +67,8 @@ def layout_fragments(document, unit, body, lines, fits, layout):
     body_index = unit.spans.index(body)
     before = [p.model_copy(update={"role": "context"}) for p in unit.spans[:body_index]]
     after = [p.model_copy(update={"role": "context"}) for p in unit.spans[body_index + 1:]]
+    for row in sorted(footers):
+        after.extend(row_parts(row + 2, list(range(width)), "context"))
     footnotes = [p for p in after if "/footnotes/" in p.json_pointer]
     other_after = [p for p in after if "/footnotes/" not in p.json_pointer]
     note_map, numbered = {}, {}
@@ -116,15 +125,17 @@ def layout_fragments(document, unit, body, lines, fits, layout):
             nonlocal current
             if current:
                 fragments.append(Unit(assembled(current), "table", table_rows=[first_row, end_row],
-                                      table_columns=columns, notes=["reviewed_table_layout"]))
+                                      table_columns=columns, notes=notes))
                 current = []
 
         if len(lines) == layout.header_lines:
             if not fits(assembled([])):
                 raise ValueError("reviewed table header/context cannot fit")
             fragments.append(Unit(assembled([]), "table", table_rows=[0, 0],
-                                  table_columns=columns, notes=["reviewed_table_layout"]))
+                                  table_columns=columns, notes=notes))
         for index in range(layout.header_lines, len(lines)):
+            if index - 2 in footers:
+                continue
             row = row_parts(index, columns, "body")
             raw = [lines[index][positions[index][column] + 1:positions[index][column + 1]].strip()
                    for column in range(width)]
@@ -137,11 +148,11 @@ def layout_fragments(document, unit, body, lines, fits, layout):
                 if had_rows:
                     subgroups = []
                 subgroups.extend(p.model_copy(update={"role": "context"}) for p in row)
-                if index == len(lines) - 1:
+                if index == (min(footers) + 1 if footers else len(lines) - 1):
                     if not fits(assembled([])):
                         raise ValueError("reviewed table subgroup/context cannot fit")
                     fragments.append(Unit(assembled([]), "table", table_rows=[index - 2, index - 1],
-                                          table_columns=columns, notes=["reviewed_table_layout"]))
+                                          table_columns=columns, notes=notes))
                 continue
             if current and not fits(assembled(current + row)):
                 flush(index - 2)
@@ -150,5 +161,5 @@ def layout_fragments(document, unit, body, lines, fits, layout):
             if not fits(assembled(current + row)):
                 raise ValueError("reviewed column group, complete row and applicable context cannot fit")
             current.extend(row)
-        flush(len(lines) - 2)
+        flush(min(footers) if footers else len(lines) - 2)
     return fragments

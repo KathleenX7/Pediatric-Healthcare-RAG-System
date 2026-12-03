@@ -7,6 +7,7 @@ from .models import Chunk, ChunkingResult, Document, Issue
 from .prose import overlap_suffix, split_prose
 from .provenance import document_version, status
 from .render import Unit, embedding, evidence, merge
+from .selection import included_rules, skip_pdf_table
 from .structured import legacy_image_units, list_fragments, source_unit, table_fragments
 
 
@@ -23,10 +24,19 @@ def chunk_document(document, config, tokenizer):
         result.issues.append(Issue(severity="error", code="ineligible_document", message="full-text permission and successful extraction required", doc_id=doc_id))
         return result
     try:
-        validate_document_rules(document, version, config.rules)
-    except ValueError as error:
+        rules = included_rules(document, config.rules, config)
+        validate_document_rules(document, version, rules)
+    except (ValueError, KeyError, IndexError) as error:
         result.issues.append(Issue(severity="error", code="invalid_context", message=str(error), doc_id=doc_id))
         return result
+    skipped_tables = 0
+    for si, section in enumerate(document["sections"]):
+        for bi, block in enumerate(section["blocks"]):
+            if skip_pdf_table(document, block, config):
+                skipped_tables += 1
+                result.issues.append(Issue(severity="info", code="pdf_table_excluded",
+                    message="PDF table intentionally excluded by include_pdf_tables=false; outside coverage scope",
+                    doc_id=doc_id, section_id=section["section_id"], json_pointer=f"/sections/{si}/blocks/{bi}"))
     if doc_status == "archived":
         result.issues.append(Issue(severity="info", code="archived_document", message="archived content retained; index eligibility follows include_archived", doc_id=doc_id))
 
@@ -37,13 +47,18 @@ def chunk_document(document, config, tokenizer):
         def fits(parts):
             return count(parts) <= min(config.max_tokens, tokenizer.limit)
 
+        if (section["blocks"] and all(skip_pdf_table(document, b, config) for b in section["blocks"])
+                and not legacy_image_units(document, section["section_id"])):
+            continue
         if not fits([]):
             result.issues.append(Issue(severity="error", code="heading_over_budget", message="heading/prefix alone exceeds input limit", doc_id=doc_id, section_id=section["section_id"]))
             continue
         try:
-            contexts, groups, grouped, layouts = section_rules(document, section, version, config.rules)
+            contexts, groups, grouped, layouts = section_rules(document, section, version, rules)
             units = []
             for block_index, block in enumerate(section["blocks"]):
+                if skip_pdf_table(document, block, config):
+                    continue
                 if block_index in grouped and block_index not in groups:
                     continue
                 indices = groups.get(block_index, [block_index])
@@ -87,7 +102,7 @@ def chunk_document(document, config, tokenizer):
                 if unit.kind == "table":
                     flush()
                     block_index = int(next(p.json_pointer for p in unit.spans if p.role == "body").split("/")[4])
-                    packed.extend(table_fragments(document, unit, fits, layouts.get(block_index)))
+                    packed.extend(table_fragments(document, unit, fits, layouts.get(block_index), tokenizer))
                 elif unit.kind == "list":
                     flush()
                     packed.extend(list_fragments(document, unit, fits))
@@ -137,6 +152,8 @@ def chunk_document(document, config, tokenizer):
                 if block["type"] == "document_link":
                     links.append({key: block[key] for key in ("text", "url", "linked_doc_id")
                                   if isinstance(block.get(key), str)})
+            pages = [section["blocks"][i]["page"] for i in block_indices
+                     if type(section["blocks"][i].get("page")) is int]
             result.chunks.append(Chunk(
                 chunk_id=digest(identity), doc_id=doc_id, document_version=version,
                 source_content_sha256=document["content_sha256"], chunker_version=__version__,
@@ -149,7 +166,11 @@ def chunk_document(document, config, tokenizer):
                 chunk_index=index, chunk_type=unit.kind, text=text, embedding_text=final_input,
                 token_count=token_count, content_sha256=digest(text), source_spans=unit.spans,
                 table_rows=unit.table_rows, table_columns=unit.table_columns,
+                table_group_id=(digest({"doc_id": doc_id, "version": version,
+                                        "config": config.config_hash, "table": unit.table_group_key})
+                                if unit.table_group_key else None),
                 image_ids=associated, links=links, processing_notes=unit.notes,
+                page_start=min(pages) if pages else None, page_end=max(pages) if pages else None,
                 permission_status=document["permission_status"], document_status=doc_status,
                 index_eligible=not review and (doc_status in {"current", "unverified"} or
                                                doc_status == "archived" and config.include_archived),
@@ -161,9 +182,22 @@ def chunk_document(document, config, tokenizer):
             chunk.previous_chunk_id = section_chunks[index - 1].chunk_id if index else None
             chunk.next_chunk_id = section_chunks[index + 1].chunk_id if index + 1 < len(section_chunks) else None
 
+    # Cyclic references are intentional: retrieving any member requires all
+    # table passages, including shared restrictions and complete note definitions.
+    groups = {}
+    for chunk in result.chunks:
+        if chunk.table_group_id:
+            groups.setdefault(chunk.table_group_id, []).append(chunk)
+    for members in groups.values():
+        for chunk in members:
+            chunk.required_context_chunk_ids = [other.chunk_id for other in members if other is not chunk]
+
     if any(issue.severity == "error" for issue in result.issues):
         for chunk in result.chunks:
             chunk.index_eligible = False
     if not result.chunks and not any(i.severity == "error" for i in result.issues):
-        result.issues.append(Issue(severity="error", code="empty_document", message="no meaningful text units", doc_id=doc_id))
+        result.issues.append(Issue(severity="info" if skipped_tables else "error",
+                                  code="no_retained_text" if skipped_tables else "empty_document",
+                                  message="no meaningful text units after configured exclusions" if skipped_tables else "no meaningful text units",
+                                  doc_id=doc_id))
     return result

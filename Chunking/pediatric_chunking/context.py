@@ -2,7 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .provenance import span
+from .config import digest
+from .provenance import resolve, span
 
 
 class TableLayout(BaseModel):
@@ -15,17 +16,45 @@ class TableLayout(BaseModel):
     subgroup_rows: list[int] | None = None
     footnotes: str = Field(default="all", pattern=r"^(all|referenced)$")
     always_footnote_indices: list[int] = Field(default_factory=list)
+    footer_rows: list[int] = Field(default_factory=list)
 
 
 class Rule(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     doc_id: str
     document_version: str
+    target_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     section_id: str
     target_block_indices: list[int] = Field(default_factory=list)
     context_pointers: list[str] = Field(default_factory=list)
     group_blocks: list[list[int]] = Field(default_factory=list)
     table_layouts: list[TableLayout] = Field(default_factory=list)
+
+
+def rule_target_hash(document, rule):
+    """Bind only reviewed inputs, including headings and all referenced context.
+
+    Indices remain explicit: moving a table requires review rather than fuzzy
+    matching. Legacy rules without this hash retain whole-document validation.
+    """
+    section = next((s for s in document["sections"] if s["section_id"] == rule.section_id), None)
+    if section is None:
+        raise ValueError("context annotation targets an unknown section")
+    indices = sorted(set(rule.target_block_indices + [i for group in rule.group_blocks for i in group]
+                         + [layout.block_index for layout in rule.table_layouts]))
+    if not indices or any(i >= len(section["blocks"]) or i < 0 for i in indices):
+        raise ValueError("scoped context annotation requires valid target blocks")
+    return digest({"section_id": rule.section_id, "heading_path": section["heading_path"],
+                   "blocks": {str(i): section["blocks"][i] for i in indices},
+                   "context": {p: resolve(document, p) for p in rule.context_pointers}})
+
+
+def validate_binding(document, version, rule):
+    if rule.target_sha256 is not None:
+        if rule_target_hash(document, rule) != rule.target_sha256:
+            raise ValueError("context annotation is stale for its target table/blocks or referenced context")
+    elif rule.document_version != version:
+        raise ValueError("context annotation is stale for this document version")
 
 
 def validate_document_rules(document, version, rules):
@@ -34,10 +63,10 @@ def validate_document_rules(document, version, rules):
         rule = Rule.model_validate(raw)
         if rule.doc_id != document["doc_id"]:
             continue
-        if rule.document_version != version:
-            raise ValueError("context annotation is stale for this document version")
         if rule.section_id not in section_ids:
             raise ValueError("context annotation targets an unknown section")
+        # Binding is checked in the target section so unrelated sections can
+        # still be inspected when an annotation needs review.
 
 
 def section_rules(document, section, version, rules):
@@ -46,10 +75,9 @@ def section_rules(document, section, version, rules):
         rule = Rule.model_validate(raw)
         if rule.doc_id != document["doc_id"]:
             continue
-        if rule.document_version != version:
-            raise ValueError("context annotation is stale for this document version")
         if rule.section_id != section["section_id"]:
             continue
+        validate_binding(document, version, rule)
         count = len(section["blocks"])
         for layout in rule.table_layouts:
             index = layout.block_index

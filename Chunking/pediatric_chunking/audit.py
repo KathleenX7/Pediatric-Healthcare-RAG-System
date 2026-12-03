@@ -9,6 +9,7 @@ from . import __version__
 from .config import digest
 from .provenance import chunk_identity, document_version, excerpt, resolve, status
 from .render import embedding, evidence
+from .selection import skip_pdf_table
 from .structured import legacy_image_units, source_unit
 
 
@@ -22,10 +23,11 @@ def union(intervals):
     return result
 
 
-def inventory(document):
+def inventory(document, config=None):
     expected = defaultdict(list)
     for section_index, section in enumerate(document["sections"]):
-        units = [source_unit(document, section_index, i) for i in range(len(section["blocks"]))]
+        units = [source_unit(document, section_index, i) for i, block in enumerate(section["blocks"])
+                 if config is None or not skip_pdf_table(document, block, config)]
         units += legacy_image_units(document, section["section_id"])
         for unit in units:
             for part in unit.spans:
@@ -37,6 +39,10 @@ def audit(documents, chunks, config, tokenizer):
     errors = []
     docs = {d["doc_id"]: d for d in documents}
     ids = [c.chunk_id for c in chunks]
+    table_groups = defaultdict(set)
+    for chunk in chunks:
+        if chunk.table_group_id:
+            table_groups[chunk.table_group_id].add(chunk.chunk_id)
     if len(ids) != len(set(ids)):
         errors.append({"code": "duplicate_chunk_id", "message": "chunk IDs must be unique"})
     covered = defaultdict(lambda: defaultdict(list))
@@ -47,6 +53,10 @@ def audit(documents, chunks, config, tokenizer):
             errors.append({"code": "invalid_chunk", "chunk_id": chunk.chunk_id, "message": message})
 
         try:
+            required = chunk.required_context_chunk_ids
+            expected = table_groups[chunk.table_group_id] - {chunk.chunk_id} if chunk.table_group_id else set()
+            if len(set(required)) != len(required) or set(required) != expected:
+                fail("missing or invalid required table context links")
             document = docs[chunk.doc_id]
             sections = {s["section_id"]: (i, s) for i, s in enumerate(document["sections"])}
             section_index, section = sections[chunk.section_id]
@@ -118,9 +128,14 @@ def audit(documents, chunks, config, tokenizer):
                 != [c.model_dump(exclude=excluded) for c in actual_chunks]):
             errors.append({"code": "chunk_policy_mismatch", "doc_id": document["doc_id"],
                            "message": "saved chunks differ from the source/config structure and context policy"})
-    total, found = 0, 0
+    total, found, excluded_characters = 0, 0, 0
     for document in documents:
-        for pointer, intervals in inventory(document).items():
+        all_fields = inventory(document)
+        included_fields = inventory(document, config)
+        for pointer in all_fields.keys() - included_fields.keys():
+            value = resolve(document, pointer)
+            excluded_characters += sum(sum(not c.isspace() for c in value[a:b]) for a, b in all_fields[pointer])
+        for pointer, intervals in included_fields.items():
             value = resolve(document, pointer)
             available = union(covered[document["doc_id"]].get(pointer, []))
             for start, end in intervals:
@@ -146,7 +161,19 @@ def audit(documents, chunks, config, tokenizer):
             "forced_split_chunks": sum(bool(c.review_flags) for c in chunks),
             "image_token_fallback_chunks": sum("image_token_fallback" in c.processing_notes for c in chunks),
             "reviewed_table_chunks": sum("reviewed_table_layout" in c.processing_notes for c in chunks),
+            "automatic_table_column_chunks": sum("automatic_table_columns" in c.processing_notes for c in chunks),
+            "automatic_table_text_cell_chunks": sum("automatic_table_text_cells" in c.processing_notes for c in chunks),
+            "automatic_table_checklist_chunks": sum("automatic_table_checklist" in c.processing_notes for c in chunks),
+            "automatic_table_case_record_chunks": sum("automatic_table_case_records" in c.processing_notes for c in chunks),
+            "nested_list_split_chunks": sum("nested_list_split" in c.processing_notes for c in chunks),
+            "linked_table_groups": len(table_groups),
+            "table_note_chunks": sum(c.chunk_type == "table_note" for c in chunks),
             "source_characters": total, "covered_source_characters": found,
+            "excluded_pdf_tables": sum(skip_pdf_table(d, b, config) for d in documents for s in d["sections"] for b in s["blocks"]),
+            "excluded_source_characters": excluded_characters,
+            "source_characters_before_exclusions": total + excluded_characters,
+            "full_source_coverage": found / (total + excluded_characters) if total + excluded_characters else 1.0,
+            "coverage_scope": "all_selected_text" if config.include_pdf_tables else "PDF tables excluded",
             "source_coverage": found / total if total else 1.0,
             "repeated_source_characters": max(0, all_characters - found),
             "errors": errors, "passed": not errors and bool(chunks)}
@@ -159,6 +186,10 @@ def preview(documents, chunks, report):
              ".context,.overlap{background:#fff0bd}.alias{color:#666}.tag{font-size:.85rem;color:#345}a{color:#1255ac}",
              "@media(max-width:850px){.columns{grid-template-columns:1fr}}</style>",
              f"<h1>Chunking audit</h1><p>{report['chunks']} chunks · coverage {report['source_coverage']:.1%} · maximum {report['tokens']['max']} tokens</p>"]
+    if report.get("excluded_pdf_tables"):
+        parts.append(f"<p><strong>PDF tables intentionally excluded: {report['excluded_pdf_tables']}.</strong> "
+                     f"Coverage above measures included text only. Full-source coverage: {report['full_source_coverage']:.1%}. "
+                     "Original tables remain visible below but have no chunks.</p>")
     for document in documents:
         parts.append(f"<h2>{escape(document['title'])}</h2><p><a href='{escape(document['canonical_url'], quote=True)}'>Original source</a></p>")
         for section_index, section in enumerate(document["sections"]):
@@ -171,7 +202,11 @@ def preview(documents, chunks, report):
                     continue
                 layout = f" · original columns {chunk.table_columns}" if chunk.table_columns is not None else ""
                 notes = " · " + ", ".join(chunk.processing_notes) if chunk.processing_notes else ""
-                parts.append(f"<article><div class='tag'>{chunk.chunk_id[:12]} · {chunk.chunk_type} · {chunk.token_count} tokens · index eligible: {chunk.index_eligible}{escape(layout + notes)}</div><pre>{escape(chunk.embedding_text)}</pre><details><summary>Source spans and repeated context</summary>")
+                parts.append(f"<article id='{chunk.chunk_id}'><div class='tag'>{chunk.chunk_id[:12]} · {chunk.chunk_type} · {chunk.token_count} tokens · index eligible: {chunk.index_eligible}{escape(layout + notes)}</div><pre>{escape(chunk.embedding_text)}</pre>")
+                if chunk.required_context_chunk_ids:
+                    links = " · ".join(f"<a href='#{other}'>{escape(other[:12])}</a>" for other in chunk.required_context_chunk_ids)
+                    parts.append(f"<p><strong>Required table context:</strong> {links}</p>")
+                parts.append("<details><summary>Source spans and repeated context</summary>")
                 for part in chunk.source_spans:
                     label = f"{part.json_pointer}[{part.char_start}:{part.char_end}] ({part.role})"
                     parts.append(f"<div class='{part.role}'><code>{escape(label)}</code><pre>{escape(excerpt(document, part))}</pre></div>")

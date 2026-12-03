@@ -112,7 +112,7 @@ class Issue(BaseModel):
 class Chunk(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     record_type: Literal["chunk"] = "chunk"
-    chunk_schema_version: str = "1.1"
+    chunk_schema_version: str = "1.2"
     chunk_id: str
     doc_id: str
     document_version: str
@@ -145,6 +145,8 @@ class Chunk(BaseModel):
     source_spans: list[SourceSpan] = Field(min_length=1)
     table_rows: list[int] | None = None
     table_columns: list[int] | None = None
+    table_group_id: str | None = None
+    required_context_chunk_ids: list[str] = Field(default_factory=list)
     image_ids: list[str] = Field(default_factory=list)
     links: list[dict[str, str]] = Field(default_factory=list)
     page_start: int | None = None

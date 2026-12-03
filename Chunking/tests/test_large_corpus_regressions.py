@@ -98,6 +98,8 @@ def test_same_long_content_as_prose_still_requires_review(document, config, toke
     {"column_groups": [[0, 1]]},  # Would lose an entire column.
     {"column_groups": [[1, 2], [0]]},  # Would detach values from their row key.
     {"header_lines": 100},
+    {"footer_rows": [5]},
+    {"footer_rows": [-1]},
 ])
 def test_invalid_layout_never_silently_discards_table_data(layout, document, configure, tokenizer):
     raw = document([{"type": "table", "text": "| Item | A | B |\n| --- | --- | --- |\n| Row | 1 | 2 |"}])

@@ -68,7 +68,7 @@ def cells(line):
     return result
 
 
-def table_fragments(document, unit, fits, layout=None):
+def table_fragments(document, unit, fits, layout=None, tokenizer=None):
     body = next((p for p in unit.spans if p.json_pointer.endswith("/text") and p.role == "body"), None)
     if body is None:
         raise ValueError("table has no Markdown text")
@@ -90,6 +90,21 @@ def table_fragments(document, unit, fits, layout=None):
     if fits(unit.spans):
         unit.table_rows = [0, len(parsed)]
         return [unit]
+    try:
+        return row_fragments(document, unit, body, lines, parsed, fits)
+    except ValueError as original:
+        if tokenizer is not None:
+            from .adaptive_tables import automatic_fragments
+
+            automatic = automatic_fragments(document, unit, body, lines, parsed, fits, tokenizer)
+            if automatic is not None:
+                return automatic
+        raise ValueError(f"{original}; automatic splitting needs clear headers and row/column relationships; "
+                         "review extraction or supply a reviewed layout") from original
+
+
+def row_fragments(document, unit, body, lines, parsed, fits):
+    """Conventional whole-row splitting, attempted before adaptive fallbacks."""
     if not parsed:
         raise ValueError("table header/context exceeds the complete token limit")
     starts, offset = [], 0
@@ -99,6 +114,8 @@ def table_fragments(document, unit, fits, layout=None):
     header_part = body.model_copy(update={"char_end": body.char_start + starts[2], "role": "context"})
     before = [contextual(p) for p in unit.spans[:unit.spans.index(body)]]
     after = [contextual(p) for p in unit.spans[unit.spans.index(body) + 1:]]
+    if not fits(before + [header_part] + after):
+        raise ValueError("table header/context exceeds the complete token limit (possible PDF continuation header)")
     groups, current, first_row, subgroups = [], [], 0, []
 
     def assembled(rows):
@@ -139,6 +156,15 @@ def table_fragments(document, unit, fits, layout=None):
 
 
 def list_fragments(document, unit, fits):
+    try:
+        return whole_list_fragments(document, unit, fits)
+    except ValueError:
+        from .nested_lists import nested_fragments
+
+        return nested_fragments(document, unit, fits)
+
+
+def whole_list_fragments(document, unit, fits):
     if fits(unit.spans):
         return [unit]
     body = next((p for p in unit.spans if p.json_pointer.endswith("/text") and p.role == "body"), None)
