@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import pymupdf
 
 from pediatric_crawler.normalize import (
+    _pdf_cell,
     clean_pdf_text,
     make_pdf_doc_id,
     normalize_pdf_url,
@@ -125,6 +126,73 @@ def _build_sections(items, title):
     return sections
 
 
+def _join_table_fragments(items):
+    """Join aligned tables across page breaks before rendering their headers."""
+    result = []
+    previous = None
+    for item in items:
+        if item["type"] != "table":
+            result.append(item)
+            previous = None
+            continue
+
+        columns = item["columns"]
+        if (
+            previous is not None
+            and item["page_order"] == previous["page_order"] + 1
+            and previous["bottom_gap"] <= previous["page_height"] * 0.20
+            and item["y"] <= item["page_height"] * 0.15
+            and len(item["rows"][0]) == len(previous["rows"][0])
+            and len(columns) == len(previous["columns"])
+            and all(abs(a - b) <= 3 for a, b in zip(columns, previous["columns"]))
+        ):
+            table = result[-1]
+            rows = item["rows"]
+            repeated_header = rows[0] == table["rows"][0]
+            last = table["rows"][-1]
+            first = rows[0]
+            tall_row = item["first_row_height"] >= 40
+            # An unfinished cell can identify a split across all columns.
+            split_row = (
+                tall_row and previous["last_row_height"] >= 40
+                and len(table["rows"]) > 1
+                and any(
+                    left and right and (
+                        left.endswith((",", "-"))
+                        or (left[-1].isalnum() and not right[0].isupper())
+                    )
+                    for left, right in zip(last, first)
+                )
+            )
+            if repeated_header:
+                rows = rows[1:]
+            elif split_row:
+                table["rows"][-1] = [
+                    " ".join(filter(None, (left, right)))
+                    for left, right in zip(last, first)
+                ]
+                rows = rows[1:]
+            elif tall_row and len(rows) == 1:
+                # A standalone panel can have the same grid as the prior
+                # table. Require continuation evidence for a single tall row.
+                result.append(item)
+                previous = item
+                continue
+            table["rows"].extend(rows)
+            table["block"]["page_end"] = item["block"]["page"]
+        else:
+            result.append(item)
+        previous = item
+
+    for item in result:
+        if item["type"] == "table":
+            rows = item["rows"]
+            lines = ["| " + " | ".join(row) + " |" for row in rows]
+            lines.insert(1, "|" + " --- |" * len(rows[0]))
+            item["block"]["text"] = "\n".join(lines)
+    return result
+
+
 def extract_pdf_document(pdf_bytes, url, source, *, requested_url=None,
                          title_hint=None, language=None, dates=None):
     """Return a document record, or None for invalid/unreadable PDFs."""
@@ -151,28 +219,43 @@ def extract_pdf_document(pdf_bytes, url, source, *, requested_url=None,
             page_number = page_index + 1
             try:
                 tables = page.find_tables().tables
+                if tables:
+                    # Use the drawn grid for accurate page-break geometry
+                    # when it agrees with layout detection on the table count.
+                    ruled_tables = page.find_tables(use_layout=False).tables
+                    if len(ruled_tables) == len(tables):
+                        tables = ruled_tables
             except Exception:
                 tables = []
-            table_rects = [pymupdf.Rect(t.bbox) for t in tables]
+            table_rects = []
 
             for table in tables:
                 try:
-                    rows = table.extract() or []
-                    rows = [[clean_pdf_text(cell or "").replace("|", "\\|")
-                             for cell in row] for row in rows]
-                    rows = [row for row in rows if any(row)]
-                    if not rows:
+                    layout_rows = table.rows
+                    rows = [[_pdf_cell(page, cell) for cell in row.cells]
+                            for row in layout_rows]
+                    row_indexes = [index for index, row in enumerate(rows) if any(row)]
+                    if not row_indexes:
                         continue
+                    rows = [rows[index] for index in row_indexes]
                     width = max(map(len, rows))
                     rows = [row + [""] * (width - len(row)) for row in rows]
-                    lines = ["| " + " | ".join(row) + " |" for row in rows]
-                    lines.insert(1, "|" + " --- |" * width)
+                    first_row = layout_rows[row_indexes[0]]
+                    last_row = layout_rows[row_indexes[-1]]
+                    columns = sorted({x for cell in table.cells
+                                      for x in (cell[0], cell[2])})
                     items.append({
                         "type": "table", "page_order": page_index,
                         "y": table.bbox[1], "x": table.bbox[0],
-                        "block": {"type": "table", "text": "\n".join(lines),
-                                  "page": page_number, "extraction_method": "pdf_layout"},
+                        "rows": rows, "columns": columns,
+                        "page_height": page.cropbox.height,
+                        "bottom_gap": page.cropbox.height - table.bbox[3],
+                        "first_row_height": first_row.bbox[3] - first_row.bbox[1],
+                        "last_row_height": last_row.bbox[3] - last_row.bbox[1],
+                        "block": {"type": "table", "page": page_number,
+                                  "extraction_method": "pdf_layout"},
                     })
+                    table_rects.append(pymupdf.Rect(table.bbox))
                 except Exception:
                     continue
 
@@ -189,7 +272,7 @@ def extract_pdf_document(pdf_bytes, url, source, *, requested_url=None,
                 items.append(item)
 
         items.sort(key=lambda item: (item["page_order"], item["y"], item["x"]))
-        sections = _build_sections(items, title)
+        sections = _build_sections(_join_table_fragments(items), title)
         if not any(section["blocks"] for section in sections):
             return None
 
