@@ -5,7 +5,7 @@ import re
 import pysbd
 
 from .provenance import excerpt
-from .render import Unit
+from .render import Unit, evidence
 
 # Shared boundary heuristic for all inputs; source language metadata is not a gate.
 SEGMENTER = pysbd.Segmenter(language="en", clean=False, char_span=True)
@@ -93,7 +93,7 @@ def overlap_suffix(document, unit, tokenizer, budget):
             continue
         for sentence in reversed(sentences(document, part)):
             candidate = [sentence, *chosen]
-            if tokenizer.count("".join(excerpt(document, p) for p in candidate)) > budget:
+            if tokenizer.count(evidence(document, candidate)) > budget:
                 return [p.model_copy(update={"role": "overlap"}) for p in chosen]
             chosen = candidate
     return [p.model_copy(update={"role": "overlap"}) for p in chosen]
