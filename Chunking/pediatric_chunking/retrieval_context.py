@@ -7,11 +7,18 @@ answer-generation budget without silently trimming required qualifications.
 
 
 def expand_required_context(chunks, selected_ids):
+    """Keep unique hits in retrieval rank, then append required context.
+
+    Added context is sorted by document, version, section, chunk index, and ID,
+    independently of chunk-store or dependency-list order. Selected IDs supplied
+    more than once retain their first rank. Required groups remain complete.
+    """
     chunks = list(chunks)
     lookup = {c.chunk_id: c for c in chunks}
     if len(lookup) != len(chunks):
         raise ValueError("duplicate chunk IDs in context lookup")
-    pending, wanted = list(selected_ids), set()
+    selected = list(dict.fromkeys(selected_ids))
+    pending, wanted = list(selected), set()
     while pending:
         chunk_id = pending.pop()
         if chunk_id in wanted:
@@ -29,4 +36,7 @@ def expand_required_context(chunks, selected_ids):
             if not chunk.table_group_id or other.table_group_id != chunk.table_group_id:
                 raise ValueError("required table context points outside its evidence group")
             pending.append(other_id)
-    return [c for c in chunks if c.chunk_id in wanted]
+    added = wanted - set(selected)
+    context = sorted((lookup[chunk_id] for chunk_id in added),
+                     key=lambda c: (c.doc_id, c.document_version, c.section_id, c.chunk_index, c.chunk_id))
+    return [lookup[chunk_id] for chunk_id in selected] + context

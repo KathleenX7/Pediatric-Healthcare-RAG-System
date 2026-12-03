@@ -33,7 +33,8 @@ def test_real_773_token_note_row_is_complete_linked_and_bounded(document, config
     for c in result.chunks:
         assert set(c.required_context_chunk_ids) == {other.chunk_id for other in result.chunks if other is not c}
         expanded = expand_required_context(result.chunks, [c.chunk_id])
-        assert expanded == result.chunks  # Includes rows and every qualification.
+        assert expanded[0] == c  # Preserve the retrieved hit's rank.
+        assert expanded[1:] == [other for other in result.chunks if other is not c]
     text = "\n".join(c.text for c in notes)
     for marker in ("*Oseltamivir", "†Weight-based", "‡Current", "§Zanamivir"):
         assert marker in text
