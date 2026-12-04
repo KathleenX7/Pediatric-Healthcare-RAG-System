@@ -48,6 +48,7 @@ WebCrawler/data/manifests/
 *.index
 chroma_db/
 qdrant_storage/
+/benchmark30/data/
 
 # Jupyter checkpoints
 .ipynb_checkpoints/
