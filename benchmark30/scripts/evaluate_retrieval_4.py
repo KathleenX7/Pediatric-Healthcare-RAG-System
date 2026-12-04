@@ -8,8 +8,8 @@ from pathlib import Path
 from embed_chunks_1 import MODELS, ROOT, read_chunks
 from retrieve_chunks_3 import METHODS, Retriever, add_search_args, experiment_model, open_database
 
-QUESTIONS = ROOT / "WebCrawler/exp_docs/30_Questions.csv"
-RESULTS = ROOT / "Eval_Questions/benchmark30"
+QUESTIONS = ROOT / "30_Questions.csv"
+RESULTS = ROOT / "results"
 CUTOFFS = (3, 5, 10)
 METRICS = ("recall", "mrr", "ndcg")
 

@@ -1,6 +1,6 @@
 # Run the 30-question retrieval benchmark
 
-Run these commands from the repository root. The inputs are the [176 chunks](Chunks/30_questions_chunks.jsonl) and the [30 manually graded questions](WebCrawler/exp_docs/30_Questions.csv). Both are ready to use.
+Run these commands from the repository root. The inputs are the [176 chunks](30_questions_chunks.jsonl) and the [30 manually graded questions](30_Questions.csv). The [source documents](manual_benchmark_documents.jsonl) are also included for reference.
 
 ## Set up Python
 
@@ -16,10 +16,10 @@ The first embedding run downloads four model checkpoints from Hugging Face. Qdra
 ## 1. Embed the chunks
 
 ```bash
-.venv/bin/python Qdrant/embed_chunks_1.py
+.venv/bin/python benchmark30/scripts/embed_chunks_1.py
 ```
 
-This writes four embedding exports to `data/benchmark30/embeddings/`. The embedding input includes the document title, section headings, publisher, document type, and chunk text. If the input exceeds a model’s length limit, the script repeats the metadata in each window and combines the window vectors into one vector per chunk.
+This writes four embedding exports to `benchmark30/data/embeddings/`. The embedding input includes the document title, section headings, publisher, document type, and chunk text. If the input exceeds a model’s length limit, the script repeats the metadata in each window and combines the window vectors into one vector per chunk.
 
 | Model flag | Checkpoint |
 | --- | --- |
@@ -33,15 +33,15 @@ Use `--model <flag>` to embed just one model. If you run into memory limits, low
 ## 2. Upload to Qdrant
 
 ```bash
-.venv/bin/python Qdrant/upload_embeddings_2.py
+.venv/bin/python benchmark30/scripts/upload_embeddings_2.py
 ```
 
-This stores the vectors and full chunk metadata under `data/benchmark30/qdrant/`, with a separate collection per model. Use `--model <flag>` if you only embedded one model and want to try it first.
+This stores the vectors and full chunk metadata under `benchmark30/data/qdrant/`, with a separate collection per model. Use `--model <flag>` if you only embedded one model and want to try it first.
 
 ## 3. Try one search (optional)
 
 ```bash
-.venv/bin/python Qdrant/retrieve_chunks_3.py --model bge-m3 --method hybrid "What is a human milk fortifier?"
+.venv/bin/python benchmark30/scripts/retrieve_chunks_3.py --model bge-m3 --method hybrid "What is a human milk fortifier?"
 ```
 
 This prints up to 10 ranked chunks as JSON. For dense search, use `--method dense` with a model flag. For the shared keyword search, use `--method bm25` and omit `--model`. Hybrid fuses the BM25 and dense rankings with reciprocal rank fusion, using up to 50 candidates per ranking.
@@ -49,22 +49,22 @@ This prints up to 10 ranked chunks as JSON. For dense search, use `--method dens
 ## 4. Run one configuration on all 30 questions (optional)
 
 ```bash
-.venv/bin/python Qdrant/evaluate_retrieval_4.py --model bge-m3 --method hybrid
+.venv/bin/python benchmark30/scripts/evaluate_retrieval_4.py --model bge-m3 --method hybrid
 ```
 
-This example writes `bge-m3_hybrid_metrics.csv` and `bge-m3_hybrid_rankings.csv` under `Eval_Questions/benchmark30/`. To run just the BM25 baseline, pass `--method bm25` without a model. Its files start with `none_bm25_`.
+This example writes `bge-m3_hybrid_metrics.csv` and `bge-m3_hybrid_rankings.csv` under `benchmark30/results/`. To run just the BM25 baseline, pass `--method bm25` without a model. Its files start with `none_bm25_`.
 
 ## 5. Run the full experiment matrix
 
 ```bash
-.venv/bin/python Qdrant/run_matrix_5.py
+.venv/bin/python benchmark30/scripts/run_matrix_5.py
 ```
 
 Run this after steps 1 and 2. Steps 3 and 4 are optional. The matrix runs dense and hybrid for each of the four models and BM25 once.
 
-- `Eval_Questions/benchmark30/experiment_metrics.csv` contains one row per configuration with Recall, MRR, and nDCG at 3, 5, and 10.
-- `Eval_Questions/benchmark30/<model>_<method>_rankings.csv` lists each returned chunk ID in rank order, along with its score and manual relevance grade.
-- Reruns replace matching output files. Use `--output-dir Eval_Questions/benchmark30_run2` to keep an earlier run.
+- `benchmark30/results/experiment_metrics.csv` contains one row per configuration with Recall, MRR, and nDCG at 3, 5, and 10.
+- `benchmark30/results/<model>_<method>_rankings.csv` lists each returned chunk ID in rank order, along with its score and manual relevance grade.
+- Reruns replace matching output files. Use `--output-dir benchmark30/results_run2` to keep an earlier run.
 
 ## Read the results
 

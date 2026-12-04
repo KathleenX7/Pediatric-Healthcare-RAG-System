@@ -8,7 +8,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from embed_chunks_1 import CHUNKS, EXPORT_DIR, MODELS, ROOT, corpus_hash, read_chunks
 
-DB_PATH = ROOT / "data/benchmark30/qdrant"
+DB_PATH = ROOT / "data/qdrant"
 
 
 def collection_name(model):

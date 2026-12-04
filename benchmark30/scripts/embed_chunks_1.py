@@ -9,8 +9,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[1]
-CHUNKS = ROOT / "Chunks/30_questions_chunks.jsonl"
-EXPORT_DIR = ROOT / "data/benchmark30/embeddings"
+CHUNKS = ROOT / "30_questions_chunks.jsonl"
+EXPORT_DIR = ROOT / "data/embeddings"
 MODELS = {
     "embeddinggemma2": "google/embeddinggemma-2",
     "bge-m3": "BAAI/bge-m3",
