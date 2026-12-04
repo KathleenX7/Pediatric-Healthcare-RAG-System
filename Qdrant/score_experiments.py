@@ -46,14 +46,15 @@ def dcg(grades):
 
 
 def question_metrics(ranking, judgments, cutoff=TOP_K):
-    """Use grades 1 and 2 for binary metrics and preserve grades for nDCG."""
-    relevant = sum(grade > 0 for grade in judgments.values())
-    if not relevant:
+    """Score direct answers for Recall and MRR, with graded gains for nDCG."""
+    direct_answers = sum(grade == 2 for grade in judgments.values())
+    if not direct_answers:
         return None
     grades = [judgments[chunk_id] for chunk_id in ranking[:cutoff]]
     ideal = sorted(judgments.values(), reverse=True)[:cutoff]
-    first = next((rank for rank, grade in enumerate(grades, 1) if grade > 0), None)
-    return sum(grade > 0 for grade in grades) / relevant, 1 / first if first else 0, dcg(grades) / dcg(ideal)
+    first = next((rank for rank, grade in enumerate(grades, 1) if grade == 2), None)
+    recall = sum(grade == 2 for grade in grades) / direct_answers
+    return recall, 1 / first if first else 0, dcg(grades) / dcg(ideal)
 
 
 STANDARD_METRICS = (("recall", 10), ("mrr", 10), ("ndcg", 10))
@@ -152,7 +153,7 @@ def main(*, model_names=MODELS, metric_specs=STANDARD_METRICS,
         summary = " ".join(f"{labels[metric]}@{cutoff}={value or 'N/A'}"
                            for (metric, cutoff), value in zip(metric_specs, values, strict=True))
         print(f"{model:16} {strategy:6} {summary} "
-              f"({count} scored, {excluded} with no relevant judgments)")
+              f"({count} scored, {excluded} with no grade-2 judgments)")
     print(f"Wrote {args.output}")
 
 

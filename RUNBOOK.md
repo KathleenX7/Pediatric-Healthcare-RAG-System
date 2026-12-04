@@ -1,96 +1,73 @@
-# Retrieval experiment runbook
+# Run the 30-question retrieval benchmark
 
-Run the commands from the repository root. The order is **prepare chunks → embed with both models → upload → pool → review → score**. You can run a single search anytime after upload.
+Run these commands from the repository root. The inputs are the [176 chunks](Chunks/30_questions_chunks.jsonl) and the [30 manually graded questions](WebCrawler/exp_docs/30_Questions.csv). Both are ready to use.
 
-## 1. Set up the environment
+## Set up Python
 
-Create the virtual environment if you do not already have one, then install the dependencies.
+If you already have the project environment with dependencies installed, go to step 1. Otherwise, create it and install the dependencies.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-The embedding and dense search commands may download model weights from Hugging Face on their first run.
+The first embedding run downloads four model checkpoints from Hugging Face. Qdrant runs locally inside the scripts.
 
-## 2. Start with the header-aware chunks
-
-Both models read [Chunks/chunks_cps.jsonl](Chunks/chunks_cps.jsonl) and [Chunks/chunks_hc.jsonl](Chunks/chunks_hc.jsonl) by default. If you refresh the corpus, follow the [crawler guide](WebCrawler/pediatric_crawler/README.md) to produce the extracted JSONL, then write each publisher’s header-aware chunks to the matching file. Pass `--input path/to/cps.jsonl path/to/hc.jsonl` to use different files.
-
-## 3. Embed the chunks with both models
+## 1. Embed the chunks
 
 ```bash
-.venv/bin/python Embeddings/embed_medcpt.py
-.venv/bin/python Embeddings/embed_embeddinggemma2.py
+.venv/bin/python Qdrant/embed_chunks_1.py
 ```
 
-These commands write `Embeddings/embeddings_medcpt.json` and `Embeddings/embeddings_gemma.json`. Both use the same chunk IDs and text. [chunk_embedding.py](Embeddings/chunk_embedding.py) is shared code called by the two commands.
+This writes four embedding exports to `data/benchmark30/embeddings/`. The embedding input includes the document title, section headings, publisher, document type, and chunk text. If the input exceeds a model’s length limit, the script repeats the metadata in each window and combines the window vectors into one vector per chunk.
 
-## 4. Upload the embeddings to local Qdrant
-
-```bash
-.venv/bin/python Qdrant/upload_embeddings.py
-```
-
-The uploader loads both exports into separate collections in `qdrant_data/`. The `medcpt` collection uses dot product and `embeddinggemma2` uses cosine similarity. Pass `medcpt` or `embeddinggemma2` as a positional argument to upload just one model.
-
-## 5. Try a single search (optional)
-
-```bash
-.venv/bin/python Qdrant/search_chunks.py medcpt hybrid "What is acute otitis media?" --top-k 10
-```
-
-Choose `medcpt` or `embeddinggemma2`, then `dense`, `bm25`, or `hybrid`, then the quoted question. The command prints ranked chunks as JSON. The default is five results.
-
-## 6. Run all six experiments and pool the results
-
-```bash
-.venv/bin/python Qdrant/run_experiments.py
-```
-
-Both model collections must contain identical chunks. CPS and Health Canada can have different chunk configuration hashes. Each publisher must use a single hash within an experiment.
-
-This reads [questions_benchmark_300.csv](Eval_Questions/questions_benchmark_300.csv) and runs all three retrieval strategies for each model. For each question, it pools the six top-10 lists and deduplicates by chunk ID. The outputs are:
-
-- `Eval_Questions/pooled_review.csv` contains the unique candidates in blinded order.
-- `Eval_Questions/pooled_top10.csv` contains the pooled top 10 chunk IDs per question, ordered by reciprocal rank fusion.
-
-The pooling command preserves existing output files. Use `--output-dir` for a new run if those CSVs already exist.
-
-## 7. Review the pooled candidates
-
-Open `pooled_review.csv` and fill in `reviewed_relevance` for every row. The `suggested_relevance` column can help when a candidate matches a source passage from the benchmark.
-
-| Grade | Meaning |
+| Model flag | Checkpoint |
 | --- | --- |
-| 0 | Irrelevant |
-| 1 | Partially relevant or useful context |
-| 2 | Directly relevant and supports answering the question or a required part of it |
+| `embeddinggemma2` | `google/embeddinggemma-2` |
+| `bge-m3` | `BAAI/bge-m3` |
+| `qwen` | `Qwen/Qwen3-Embedding-0.6B` |
+| `minilm` | `sentence-transformers/all-MiniLM-L6-v2` |
 
-Use the blinded review CSV during grading. Save the reviewed file as CSV with its headers intact.
+Use `--model <flag>` to embed just one model. If you run into memory limits, lower `--batch-size` or use `--device cpu`.
 
-## 8. Score the six experiments
-
-```bash
-.venv/bin/python Qdrant/score_experiments.py
-```
-
-The scorer reruns retrieval against the same questions and database, checks that the candidate pool matches the reviewed pool, and writes `Eval_Questions/experiment_metrics.csv`. Each experiment gets one row with Recall@10, MRR@10, and nDCG@10. Recall and MRR count grades 1 and 2 as relevant. nDCG gives grade 2 more weight. Questions with no relevant judged chunks are reported separately and excluded from the averages.
-
-Step 8 also writes one ranked CSV per model and strategy beside the metrics file, such as `medcpt_dense_top10.csv`. Each lists the retrieved chunk IDs in order using the same columns as `pooled_top10.csv`. The pooled file shows the combined retrieval ranking. The reviewed grades in `pooled_review.csv` are the ground truth for scoring.
-
-If you pooled into another directory, pass its reviewed CSV with `--judgments` and choose the metrics path with `--output`.
-
-### Score only EmbeddingGemma 2 (optional)
+## 2. Upload to Qdrant
 
 ```bash
-.venv/bin/python Qdrant/score_gemma_experiments.py
+.venv/bin/python Qdrant/upload_embeddings_2.py
 ```
 
-This scores BM25, hybrid, and dense for even-numbered question IDs (Q002, Q004, and so on) using the reviewed pool. It writes the summary metrics and three top-10 ranking CSVs under `Eval_Questions/gemma_only/`. The reviewed pool can include chunks retrieved only by MedCPT. Every chunk retrieved by the Gemma runs still needs a reviewed grade.
+This stores the vectors and full chunk metadata under `data/benchmark30/qdrant/`, with a separate collection per model. Use `--model <flag>` if you only embedded one model and want to try it first.
 
-## When to repeat steps
+## 3. Try one search (optional)
 
-- **New question or retrieval strategy for a quick lookup** → run the search command.
-- **New benchmark questions** → pool, review, and score again.
-- **New corpus or chunking configuration** → prepare chunks, regenerate both embedding exports, upload, pool, review, and score again. Use a fresh directory with `--db-path` consistently for upload, search, pooling, and scoring. Uploading into an existing collection updates matching IDs and retains older points with different IDs.
+```bash
+.venv/bin/python Qdrant/retrieve_chunks_3.py --model bge-m3 --method hybrid "What is a human milk fortifier?"
+```
+
+This prints up to 10 ranked chunks as JSON. For dense search, use `--method dense` with a model flag. For the shared keyword search, use `--method bm25` and omit `--model`. Hybrid fuses the BM25 and dense rankings with reciprocal rank fusion, using up to 50 candidates per ranking.
+
+## 4. Run one configuration on all 30 questions (optional)
+
+```bash
+.venv/bin/python Qdrant/evaluate_retrieval_4.py --model bge-m3 --method hybrid
+```
+
+This example writes `bge-m3_hybrid_metrics.csv` and `bge-m3_hybrid_rankings.csv` under `Eval_Questions/benchmark30/`. To run just the BM25 baseline, pass `--method bm25` without a model. Its files start with `none_bm25_`.
+
+## 5. Run the full experiment matrix
+
+```bash
+.venv/bin/python Qdrant/run_matrix_5.py
+```
+
+Run this after steps 1 and 2. Steps 3 and 4 are optional. The matrix runs dense and hybrid for each of the four models and BM25 once.
+
+- `Eval_Questions/benchmark30/experiment_metrics.csv` contains one row per configuration with Recall, MRR, and nDCG at 3, 5, and 10.
+- `Eval_Questions/benchmark30/<model>_<method>_rankings.csv` lists each returned chunk ID in rank order, along with its score and manual relevance grade.
+- Reruns replace matching output files. Use `--output-dir Eval_Questions/benchmark30_run2` to keep an earlier run.
+
+## Read the results
+
+All three metrics treat only grade **2** as relevant. The three questions with no grade-2 judgments still get rankings and are excluded from the averages. Blank relevance in the rankings means the hit has no manual judgment. These hits add zero gain and are counted in `unjudged_hits`. Review any unjudged hits before treating the metrics as final, add their grades to the question CSV, and rerun scoring.
+
+If the chunk corpus changes, rerun step 1 and use a fresh Qdrant directory with `--db-path` in step 2 and every later command that uses dense or hybrid search. Check that the manual judgments still match the chunk IDs before scoring.
