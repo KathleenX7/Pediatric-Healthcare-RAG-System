@@ -39,6 +39,8 @@ WebCrawler/data/extracted/
 WebCrawler/data/cleaned/
 WebCrawler/data/chunks/
 WebCrawler/data/manifests/
+data/models/
+data/chunking/
 
 # Local databases and vector indexes
 *.db
