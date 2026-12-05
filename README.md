@@ -8,6 +8,9 @@ Initially, we will develop a **Web Crawler** to collect **pediatric medical docu
 
 Using expert-reviewed **benchmark questions** and **evaluation framework**, the team will assess various metrics related to retrieval accuracy, answer correctness, citation support, and the handling of outdated or insufficient evidence. These evaluations will guide the development of a system that helps healthcare professionals efficiently access reliable, up-to-date information supported by authoritative sources.
 
+## Experiments
+
+The [30-question retrieval benchmark](benchmark30/RUNBOOK.md) groups its inputs, scripts, saved results, and local vector data under `benchmark30/`.
 ## Chunking
 
 The `Chunking/` package consumes normalized crawler JSONL and produces source-traceable, token-bounded chunks, manifests, audit statistics, and an HTML preview. See [Chunking/README.md](Chunking/README.md) for installation, build/validate/inspect commands, tests, and current scope. Health Canada and CPS JSONL exports are supported.
