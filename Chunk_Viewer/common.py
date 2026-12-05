@@ -72,8 +72,8 @@ def load_grades(qids=None):
             if qids is None or row["question_id"] in qids}
 
 
-def iter_chunks():
-    for path in CHUNK_FILES:
+def iter_chunks(chunk_files=None):
+    for path in CHUNK_FILES if chunk_files is None else chunk_files:
         try:
             chunk_file = path.open()
         except FileNotFoundError:
@@ -94,14 +94,14 @@ def chunk_record(c):
     }
 
 
-def load_chunks(chunk_ids, doc_ids=()):
+def load_chunks(chunk_ids, doc_ids=(), *, chunk_files=None):
     """Load the given chunks, plus every chunk of the given documents.
 
     Returns (chunks by id, chunk ids per document in document order, source URL per document).
     """
     doc_ids = set(doc_ids)
     chunks, doc_chunks, doc_urls = {}, {}, {}
-    for c in iter_chunks():
+    for c in iter_chunks(chunk_files):
         cid, doc = c["chunk_id"], c.get("doc_id")
         if doc and c.get("canonical_url"):
             doc_urls.setdefault(doc, c["canonical_url"])
