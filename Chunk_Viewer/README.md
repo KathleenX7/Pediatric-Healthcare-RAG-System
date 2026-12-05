@@ -10,7 +10,7 @@ Each viewer is a single standalone HTML file with its data embedded. No server o
 |---|---|---|
 | `output/review_viewer.html` | Every judged chunk per question (`pooled_review.csv`), 11–37 per question, marked with its pooled top-10 rank | `build_review_viewer.py` |
 | `output/gemma_viewer.html` | The Gemma BM25 / dense / hybrid runs and the pooled top 10, for the 150 questions in `Eval_Questions/gemma_only/` | `build_gemma_viewer.py` |
-| `output/manual_viewer.html` | The 30 manual-review questions in `Manual_experiements.csv`: each question's candidate chunks and every chunk of its gold source article. Reads only that CSV and the chunk files (no pooled review, rankings or grades), so nothing biases the review | `build_manual_viewer.py` |
+| `output/manual_viewer.html` | The 30 manual-review questions in `Manual_experiments.csv`: each question's candidate chunks and every chunk of its gold source article. Reads only that CSV and the chunk files (no pooled review, rankings or grades), so nothing biases the review | `build_manual_viewer.py` |
 
 The files in `templates/` are page layouts with a `__DATA__` placeholder. Don't open them directly; they show a blank page. `common.py` holds the loading code both build scripts share.
 
@@ -45,6 +45,8 @@ Extras per viewer:
 
 ## Building
 
+The viewer builders require Python 3.9 or later and use only the standard library.
+
 Build once before first use, and again after the questions, rankings, grades or chunks change (then refresh the browser tab). Run from the repo root:
 
 ```bash
@@ -59,8 +61,6 @@ python3 Chunk_Viewer/build_manual_viewer.py   # --input <csv> for another file
 python3 Chunk_Viewer/build_gemma_viewer.py --runs-dir Eval_Questions/<folder> --out Chunk_Viewer/output/<name>.html
 ```
 
-Only the standard library is needed (Python 3.9+).
-
 ### Inputs
 
 | File | Used for |
@@ -69,7 +69,7 @@ Only the standard library is needed (Python 3.9+).
 | `Eval_Questions/pooled_top10.csv` | Fused top-10 rankings (rank badges and the gemma viewer's pooled tab) |
 | `Eval_Questions/pooled_review.csv` | Relevance grades (and the chunk list for the review viewer) |
 | `Eval_Questions/gemma_only/*_top10.csv`, `experiment_metrics.csv` | Gemma run rankings and metrics |
-| `Chunk_Viewer/inputs/Manual_experiements.csv` | Manual-review questions and candidate chunk IDs (`Header-Aware Chunks` column) |
+| `Chunk_Viewer/inputs/Manual_experiments.csv` | Manual-review questions and candidate chunk IDs (`Header-Aware Chunks` column) |
 | `Chunks/chunks_cps.jsonl`, `Chunks/chunks_hc.jsonl` | Chunk text and metadata |
 
 Chunks are matched by `chunk_id`. If the chunks are regenerated with a different chunker version or config, their IDs change, so the rankings and grades must be regenerated with them.

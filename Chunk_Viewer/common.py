@@ -1,6 +1,7 @@
 """Shared loading and writing helpers for the chunk viewer build scripts."""
 import csv
 import json
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -73,10 +74,14 @@ def load_grades(qids=None):
 
 def iter_chunks():
     for path in CHUNK_FILES:
-        if path.exists():
-            with open(path) as f:
-                for line in f:
-                    yield json.loads(line)
+        try:
+            chunk_file = path.open()
+        except FileNotFoundError:
+            print(f"Warning: chunk file missing: {path}", file=sys.stderr)
+            continue
+        with chunk_file:
+            for line in chunk_file:
+                yield json.loads(line)
 
 
 def chunk_record(c):

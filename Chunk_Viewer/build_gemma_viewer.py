@@ -4,6 +4,7 @@ Every <model>_<strategy>_top10.csv in the folder becomes a selectable run, along
 pooled_top10.csv. Chunks are graded from pooled_review.csv, and each question also lists
 every chunk of its gold source document(s).
 
+Requires Python 3.9 or later.
 Usage: python3 Chunk_Viewer/build_gemma_viewer.py [--runs-dir DIR] [--out FILE]
 Output: Chunk_Viewer/output/gemma_viewer.html (open in a browser)
 """
@@ -26,6 +27,7 @@ for path in sorted(args.runs_dir.glob("*_top10.csv")):
                  "label": f"{model} · {strategy}", "rankings": read_rankings(path)})
 if not runs:
     raise SystemExit(f"No *_top10.csv files in {args.runs_dir}")
+# Sort by model, then by strategy: bm25, dense, hybrid, then other strategies alphabetically.
 order = {"bm25": 0, "dense": 1, "hybrid": 2}
 runs.sort(key=lambda r: (r["model"], order.get(r["strategy"], 9), r["strategy"]))
 runs.append({"key": "pooled", "model": "pooled", "strategy": "pooled", "label": "Pooled top 10",
@@ -49,6 +51,7 @@ fill_source_urls(questions, doc_urls)
 
 data = {
     "qids": qids, "questions": questions, "grades": grades, "chunks": chunks, "docChunks": doc_chunks,
+    # The template displays the model as part of the run label.
     "runs": [{k: r[k] for k in ("key", "label", "strategy", "rankings")} | {"metrics": metrics.get(r["key"])}
              for r in runs],
 }

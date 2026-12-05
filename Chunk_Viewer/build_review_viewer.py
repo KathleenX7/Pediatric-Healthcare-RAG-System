@@ -7,11 +7,10 @@ from common import (OUTPUT, POOLED_REVIEW, POOLED_TOP10, fill_source_urls, load_
                     load_questions, read_csv, read_rankings, write_viewer)
 
 # Questions in pooled_review.csv order, each with its judged chunks in file order.
-order, review = [], {}
+review = {}
 for row in read_csv(POOLED_REVIEW):
     qid = row["question_id"]
     if qid not in review:
-        order.append(qid)
         review[qid] = []
     review[qid].append({
         "id": row["chunk_id"],
@@ -41,6 +40,7 @@ for qid, judged in review.items():
         c["top_rank"] = top_rank.get(f"{qid}|{c['id']}")
         c["url"] = c["url"] or doc_urls.get(c["doc_id"])
 
+order = list(review)
 out = write_viewer("review_template.html", OUTPUT / "review_viewer.html",
                    {"order": order, "review": review, "questions": questions})
 print(f"Wrote {out} ({len(order)} questions, {sum(map(len, review.values()))} judged chunks, "

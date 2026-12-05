@@ -1,4 +1,4 @@
-"""Build a standalone HTML viewer for the manual review questions in Manual_experiements.csv.
+"""Build a standalone HTML viewer for the manual review questions in Manual_experiments.csv.
 
 Shows each question's candidate chunks (the "Header-Aware Chunks" column) and every chunk
 of its gold source document(s). Reads only the input CSV and the chunk files: no pooled
@@ -17,7 +17,7 @@ CHUNKS_COLUMN = "Header-Aware Chunks"
 CHUNK_ID = re.compile(r"^[0-9a-f]{64}$", re.MULTILINE)
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-parser.add_argument("--input", type=Path, default=HERE / "inputs" / "Manual_experiements.csv")
+parser.add_argument("--input", type=Path, default=HERE / "inputs" / "Manual_experiments.csv")
 parser.add_argument("--out", type=Path, default=OUTPUT / "manual_viewer.html")
 args = parser.parse_args()
 
