@@ -1,4 +1,4 @@
-# Pediatric Healthcare RAG System
+# Pediatric Healthcare System
 
 ## Abstract
 
